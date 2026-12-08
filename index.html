@@ -658,6 +658,7 @@ function matchCard(id,m){
     <div class="ln ${r.winner==='P'?'win':''}"><span class="sw p"></span><span class="nm">${esc(nm(P))}</span><span class="sc">${r.wo?(r.winner==='P'?'ชนะ':'ไม่มา'):gs('P')}</span></div>
     <div class="ln ${r.winner==='G'?'win':''}"><span class="sw g"></span><span class="nm">${esc(nm(G))}</span><span class="sc">${r.wo?(r.winner==='G'?'ชนะ':'ไม่มา'):gs('G')}</span></div>
     <div class="ump">กรรมการ: <b>${esc(umpName(m.ump))}</b></div>
+    ${(()=>{ const c=clashOf(id,m.slot,m.court); return c.same?'<div class="nochk" style="color:var(--danger)">มีผู้เล่นชนเวลากับอีกคอร์ต</div>':(c.near&&st==='wait'?'<div class="nochk">มีผู้เล่นแข่งต่อเนื่อง</div>':''); })()}
     ${miss?'<div class="nochk">ยังเช็คอินไม่ครบ</div>':''}</button>`;
 }
 function renderProgram(){
@@ -778,6 +779,25 @@ async function setMins(v){
   if(ops.length&&await batchWrite(ops)){ const last=Object.values(state.matches).reduce((a,b)=>a.slot>b.slot?a:b); toast('ปรับเป็นแมตช์ละ '+v+' นาที แมตช์สุดท้ายเริ่ม '+last.time+' น.'); }
   renderAll();
 }
+function lunchIdx(){ const k=Object.keys(BREAK_AFTER).find(t=>/พักเที่ยง/.test(BREAK_AFTER[t])); return k?SLOT_TIMES.indexOf(k):-1; }
+function isAdj(a,b){ if(Math.abs(a-b)!==1) return false; return Math.min(a,b)!==lunchIdx(); }
+function clashOf(id,slot,court){
+  const m=state.matches[id]; const mine=new Set(people(m)); let same=false, near=false;
+  Object.entries(state.matches).forEach(([oid,x])=>{ if(oid===id) return;
+    if(x.slot===slot&&x.court===court) return;
+    if(!people(x).some(n=>mine.has(n))) return;
+    if(x.slot===slot) same=true; else if(isAdj(x.slot,slot)) near=true; });
+  return {same,near};
+}
+async function moveMatch(id,slot,court){
+  const m=state.matches[id]; if(!m) return;
+  const other=Object.entries(state.matches).find(([oid,x])=>oid!==id&&x.slot===slot&&x.court===court);
+  const time=SLOT_TIMES[Math.min(slot,SLOT_TIMES.length-1)];
+  const ops=[['matches',id,{...m,slot,court,time}]];
+  if(other){ const [oid,o]=other; ops.push(['matches',oid,{...o,slot:m.slot,court:m.court,time:m.time}]); }
+  if(await batchWrite(ops)) toast(other?'สลับเวลากับแมตช์ #'+other[1].no+' แล้ว':'ย้ายไป '+time+' น. คอร์ต '+court+' แล้ว');
+  refresh();
+}
 function crossPlan(){
   const have=new Set(Object.values(state.matches).map(x=>x.p+'|'+x.g));
   const out=[];
@@ -860,9 +880,19 @@ function renderOverlay(){
         ${!r.done?'<button class="btn warn" id="wo">ให้ W.O.</button>':''}
         ${st!=='wait'&&!umpMode?'<button class="btn warn" id="reset">ล้างผลแมตช์นี้</button>':''}
       </div>`:''}
+      ${!umpMode&&!spectator&&state.canWrite&&st==='wait'?(()=>{ const ms=Object.values(state.matches); const maxS=Math.max(...ms.map(x=>x.slot))+2; const opts=[];
+        for(let sl=0;sl<=Math.min(maxS,SLOT_TIMES.length-1);sl++) for(const c of [1,2]){
+          const occ=ms.find(x=>x.slot===sl&&x.court===c&&!(x.no===m.no)); const here=sl===m.slot&&c===m.court;
+          if(occ&&statusOf(occ)!=='wait') continue;
+          const k=clashOf(openMatch,sl,c);
+          const tag=here?'ตอนนี้':(occ?'สลับกับ #'+occ.no:'ว่าง');
+          const warn=k.same?' · ชนเวลา':(k.near?' · แข่งต่อเนื่อง':'');
+          opts.push(`<option value="${sl}|${c}" ${here?'selected':''}>${SLOT_TIMES[sl]} น. คอร์ต ${c} (${tag}${warn})</option>`); }
+        return `<label style="display:block;margin-top:18px;font-size:.85rem;color:var(--ink2)">ย้ายเวลา / คอร์ต<br><select class="ovsel" id="movesel" style="width:100%;margin-top:4px">${opts.join('')}</select></label><div class="row" style="margin-top:8px"><button class="btn" id="movego">ย้ายแมตช์</button></div><p class="hint" style="text-align:left">ช่องที่มีแมตช์อยู่จะสลับเวลากัน "แข่งต่อเนื่อง" หมายถึงมีผู้เล่นต้องลงแข่งรอบติดกัน</p>`; })():''}
       ${!umpMode&&!spectator&&state.canWrite?`<label style="display:block;margin-top:18px;font-size:.85rem;color:var(--ink2)">กรรมการผู้ตัดสินแมตช์นี้<br><select class="ovsel" id="umpsel" style="width:100%;margin-top:4px"><option value="">ยังไม่ระบุ</option>${Object.entries(state.umpires).sort((a,b)=>a[1].name.localeCompare(b[1].name,'th')).map(([id,u])=>`<option value="${id}" ${m.ump===id?'selected':''}>${esc(u.name)} (${u.color==='N'?'กลาง':'สี'+CLR[u.color]})</option>`).join('')}</select></label>`:''}
     </div></div>`;
   $('#cls').onclick=closeM;
+  if($('#movego')) $('#movego').onclick=async()=>{ const [sl,c]=$('#movesel').value.split('|').map(Number); const cur=state.matches[openMatch]; if(sl===cur.slot&&c===cur.court){ toast('เลือกเวลาใหม่ก่อน'); return; } const k=clashOf(openMatch,sl,c); if(k.same&&!(await ask('มีผู้เล่นแข่งอีกคอร์ตในเวลาเดียวกัน ยืนยันย้ายหรือไม่','ย้าย',true))) return; await moveMatch(openMatch,sl,c); };
   if($('#umpsel')) $('#umpsel').onchange=e=>{ const cur=state.matches[openMatch]; write('matches',openMatch,{...cur,ump:e.target.value||null}); toast('เปลี่ยนกรรมการแล้ว'); refresh(); };
   root.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
     const cur=state.matches[openMatch]; if(compute(cur).done) return;
