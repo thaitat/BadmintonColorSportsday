@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>แบดมินตัน กีฬาสี ชมพู–เขียว</title>
+<meta name="theme-color" content="#C2185B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="แบดกีฬาสี">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ECEEF1; --surface:#FFFFFF; --surface2:#F4F5F7; --ink:#15171C; --ink2:#5B616C; --line:#D8DCE2;
+  --p:#AD1457; --p-solid:#C2185B; --p-soft:#FCE4EE;
+  --g:#0B6E52; --g-solid:#12876A; --g-soft:#DDF5EC;
+  --warn:#A15C07; --warn-soft:#FCEFD8; --danger:#B42318; --live:#D92D20;
+  --shadow:0 1px 2px rgba(20,23,28,.06),0 2px 8px rgba(20,23,28,.05);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1114; --surface:#191C21; --surface2:#21252B; --ink:#ECEEF2; --ink2:#A2A8B3; --line:#2D323A;
+    --p:#F48FB1; --p-solid:#C2185B; --p-soft:#3A1628;
+    --g:#6EE0BC; --g-solid:#12876A; --g-soft:#0F2A21;
+    --warn:#F0B14D; --warn-soft:#2E2312; --danger:#F97066; --live:#FF6B5E;
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1114; --surface:#191C21; --surface2:#21252B; --ink:#ECEEF2; --ink2:#A2A8B3; --line:#2D323A;
+  --p:#F48FB1; --p-solid:#C2185B; --p-soft:#3A1628;
+  --g:#6EE0BC; --g-solid:#12876A; --g-soft:#0F2A21;
+  --warn:#F0B14D; --warn-soft:#2E2312; --danger:#F97066; --live:#FF6B5E;
+  --shadow:none; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 Anuphan,"Noto Sans Thai",Tahoma,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.num,.disp{font-family:"Chakra Petch",Anuphan,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+
+/* Header with team score bar */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.hwrap{max-width:960px;margin:0 auto;padding:10px 16px 12px}
+.htitle{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.htitle h1{margin:0;font-family:"Chakra Petch",Anuphan,sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:.01em}
+.htitle small{color:var(--ink2);font-size:.8rem}
+.tug{margin-top:8px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+.tug .side{display:flex;align-items:baseline;gap:6px;font-family:"Chakra Petch",sans-serif;font-weight:700}
+.tug .side b{font-size:1.9rem;line-height:1}
+.tug .side span{font-size:.85rem;font-family:Anuphan,sans-serif;font-weight:600}
+.tug .sp{color:var(--p)} .tug .sg{color:var(--g);flex-direction:row-reverse}
+.bar{height:12px;border-radius:6px;background:var(--surface2);display:flex;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;transition:width .5s ease}
+.bar .bp{background:var(--p-solid)} .bar .bg{background:var(--g-solid);margin-left:auto}
+.bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.35}
+.ro{display:inline-block;margin-left:6px;font-size:.72rem;padding:1px 8px;border-radius:10px;background:var(--warn-soft);color:var(--warn)}
+
+main{max-width:960px;margin:0 auto;padding:16px 16px calc(84px + env(safe-area-inset-bottom,0px))}
+h2{font-family:"Chakra Petch",Anuphan,sans-serif;font-size:1.3rem;margin:4px 0 4px}
+h3{font-size:1rem;margin:20px 0 8px}
+.lead{color:var(--ink2);margin:0 0 16px;font-size:.92rem}
+
+/* Bottom nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .in{max-width:960px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+nav.tabs button{background:none;border:0;padding:9px 2px 10px;font-size:.72rem;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current="page"]{color:var(--ink);font-weight:600}
+nav.tabs button[aria-current="page"] svg{color:var(--p)}
+
+/* Generic */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;font-weight:600;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn.warn{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:8px;font-weight:600;color:var(--ink2);min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.seg button.cp[aria-pressed="true"]{background:var(--p-solid);color:#fff}
+.seg button.cg[aria-pressed="true"]{background:var(--g-solid);color:#fff}
+.note{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:.88rem;margin:10px 0}
+.empty{text-align:center;padding:36px 16px;color:var(--ink2)}
+.empty p{margin:0 0 14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-size:.9rem;z-index:30;max-width:90vw}
+.pdot{color:var(--p)} .gdot{color:var(--g)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:10px;background:var(--surface2);color:var(--ink2);font-weight:500}
+
+/* Registration */
+.regtable{width:100%;border-collapse:collapse}
+.regtable td{padding:4px 3px;vertical-align:middle}
+.regtable td.rk{width:56px;font-family:"Chakra Petch",sans-serif;font-weight:600;color:var(--ink2);font-size:.9rem}
+.regtable input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:42px}
+.regsec{padding:12px 12px 8px;margin-bottom:12px}
+.regsec h3{margin:0 0 6px}
+.savebar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));display:flex;justify-content:flex-end;padding:8px 0}
+
+/* Check-in */
+.search{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:12px;min-height:46px}
+.cicols{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:720px){.cicols{grid-template-columns:1fr 1fr}}
+.cihead{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px 6px}
+.cihead h3{margin:0}
+.cientry{padding:8px 14px;border-top:1px solid var(--line)}
+.cientry .meta{font-size:.78rem;color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:6px 12px;margin:4px 6px 2px 0;background:var(--surface);min-height:38px;font-weight:500}
+.chip .box{width:18px;height:18px;border-radius:5px;border:2px solid var(--ink2);display:inline-grid;place-items:center}
+.chip[aria-pressed="true"]{background:var(--g-soft);border-color:var(--g)}
+.chip[aria-pressed="true"] .box{background:var(--g-solid);border-color:var(--g-solid)}
+.chip[aria-pressed="true"] .box::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+
+/* Program */
+.filters{margin:4px 0 12px}
+.slot{display:grid;grid-template-columns:58px 1fr;gap:10px;margin-bottom:10px}
+.slot .t{font-family:"Chakra Petch",sans-serif;font-weight:600;padding-top:10px;font-size:.95rem}
+.slot .courts{display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:620px){.slot .courts{grid-template-columns:1fr 1fr}}
+.break{margin:14px 0 14px 68px;font-size:.82rem;color:var(--ink2);border-top:1px dashed var(--line);padding-top:6px}
+.mc{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.mc.live{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
+.mc.done{background:var(--surface2)}
+.mc .top{display:flex;justify-content:space-between;gap:6px;font-size:.76rem;color:var(--ink2);margin-bottom:4px}
+.mc .ln{display:grid;grid-template-columns:8px 1fr auto;gap:8px;align-items:center;padding:2px 0}
+.mc .ln .sw{width:8px;height:22px;border-radius:3px}
+.mc .ln .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc .ln .sc{font-family:"Chakra Petch",sans-serif;font-weight:600;font-size:.92rem;color:var(--ink2)}
+.mc .ln.win .nm,.mc .ln.win .sc{color:var(--ink);font-weight:700}
+.sw.p{background:var(--p-solid)} .sw.g{background:var(--g-solid)}
+.st{font-weight:600}
+.st.wait{color:var(--ink2)} .st.live{color:var(--live)} .st.done{color:var(--g)}
+.nochk{color:var(--warn);font-size:.74rem}
+
+/* Match overlay */
+.ov{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.ovh{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+.ovh .x{border:0;background:var(--surface2);border-radius:10px;width:44px;height:44px;font-size:1.2rem}
+.ovh .info{flex:1;min-width:0}
+.ovh .info b{display:block;font-family:"Chakra Petch",sans-serif}
+.ovh .info span{font-size:.82rem;color:var(--ink2)}
+.ovb{max-width:900px;margin:0 auto;padding:14px 16px 30px}
+.court{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.half{border-radius:16px;padding:14px 12px 12px;color:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:270px;position:relative}
+.half.p{background:var(--p-solid)} .half.g{background:var(--g-solid)}
+.half .who{font-weight:600;font-size:1rem;line-height:1.3;min-height:2.6em}
+.half .gw{font-size:.8rem;opacity:.85;margin-top:2px}
+.half .pts{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(4.2rem,22vw,8rem);line-height:1;margin:8px 0 10px;font-variant-numeric:tabular-nums}
+.half .plus{width:100%;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:1.4rem;min-height:64px}
+.half .plus:active{background:rgba(255,255,255,.32)}
+.half .crown{position:absolute;top:10px;right:12px;font-size:.78rem;background:rgba(255,255,255,.22);padding:2px 8px;border-radius:10px}
+.half.dim{filter:saturate(.35);opacity:.75}
+.gtable{width:100%;border-collapse:collapse;margin-top:14px;font-family:"Chakra Petch",sans-serif}
+.gtable th,.gtable td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.gtable th{font-family:Anuphan,sans-serif;font-weight:500;color:var(--ink2);font-size:.85rem}
+.gtable td:first-child,.gtable th:first-child{text-align:left}
+.gtable input{width:56px;padding:6px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.banner{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-weight:600;text-align:center}
+.banner.p{background:var(--p-soft);color:var(--p)} .banner.g{background:var(--g-soft);color:var(--g)}
+.hint{font-size:.82rem;color:var(--ink2);margin-top:6px;text-align:center}
+
+/* Modal */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:grid;place-items:center;padding:20px}
+.modal{background:var(--surface);border-radius:14px;padding:18px;max-width:420px;width:100%}
+.modal p{margin:0 0 14px}
+.modal .row{justify-content:flex-end}
+
+/* Board */
+.big{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:20px 16px}
+.big .t{text-align:center}
+.big .t b{display:block;font-family:"Chakra Petch",sans-serif;font-size:clamp(3.4rem,16vw,7rem);line-height:1}
+.big .t span{font-weight:600}
+.big .vs{font-family:"Chakra Petch",sans-serif;color:var(--ink2);font-size:1.2rem}
+.bcourts{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:720px){.bcourts{grid-template-columns:1fr 1fr}}
+.bc{padding:14px}
+.bc .hd{display:flex;justify-content:space-between;font-size:.85rem;color:var(--ink2);margin-bottom:8px}
+.bc .ln{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:6px 0}
+.bc .ln .sw{width:10px;height:34px;border-radius:3px}
+.bc .ln .nm{font-weight:600;font-size:1.05rem}
+.bc .ln .gs{font-family:"Chakra Petch",sans-serif;color:var(--ink2);font-size:.9rem}
+.bc .ln .cur{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:2.2rem;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.upnext{margin-top:16px}
+.upnext li{margin:4px 0}
+
+/* Umpires */
+.ump{font-size:.76rem;color:var(--ink2);margin-top:4px}
+.ump b{font-weight:600;color:var(--ink)}
+.uform{padding:14px;display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:620px){.uform{grid-template-columns:2fr 1.4fr 1fr auto;align-items:end}}
+.uform label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--ink2)}
+.uform input,.uform select,.ovsel{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:44px;color:var(--ink)}
+.ulist .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+.ulist .it:first-child{border-top:0}
+.ulist .it .meta{font-size:.8rem;color:var(--ink2)}
+.ulist .it .mlist{font-size:.78rem;color:var(--ink2);margin-top:2px}
+.cbadge{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--ink2)}
+.cbadge.P{background:var(--p-solid)} .cbadge.G{background:var(--g-solid)}
+.who-pick{display:grid;gap:8px}
+.who-pick .btn{text-align:left;display:flex;align-items:center}
+.pin{font-family:"Chakra Petch",sans-serif;font-size:1.6rem;letter-spacing:.3em;text-align:center;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.umhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.umhead .nm{font-family:"Chakra Petch",Anuphan,sans-serif;font-weight:700;font-size:1.25rem}
+.mylist{display:grid;gap:8px}
+/* Share */
+.sharehead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sharebtn{display:inline-flex;align-items:center;gap:6px}
+.sharebtn svg{width:18px;height:18px}
+.shlist{display:grid;gap:8px}
+.shlist .btn{text-align:left;display:flex;align-items:center;gap:10px}
+.shlist .line{background:#06C755;border-color:#06C755;color:#fff}
+.shlist small{display:block;font-weight:400;font-size:.78rem;opacity:.85}
+/* Summary */
+.tw{overflow-x:auto}
+table.res{width:100%;border-collapse:collapse;font-size:.9rem;min-width:560px}
+table.res th,table.res td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.res th{color:var(--ink2);font-weight:500;font-size:.82rem}
+table.res td.n{font-family:"Chakra Petch",sans-serif}
+.sumgrid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:720px){.sumgrid{grid-template-columns:1fr 1fr}}
+table.kv{width:100%;border-collapse:collapse}
+table.kv td,table.kv th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;font-family:"Chakra Petch",sans-serif}
+table.kv th{font-family:Anuphan,sans-serif;font-weight:500;color:var(--ink2)}
+table.kv td:first-child,table.kv th:first-child{text-align:left;font-family:Anuphan,sans-serif}
+.champ{padding:18px;text-align:center;margin-bottom:12px}
+.champ .disp{font-size:1.6rem;font-weight:700}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div class="htitle"><h1>แบดมินตัน กีฬาสี <span id="ro"></span></h1><small>15 ธ.ค. 2569 · 10:00–16:00</small></div>
+  <div class="tug" aria-label="คะแนนรวมแต่ละสี">
+    <div class="side sp"><b id="tp">0</b><span>ชมพู</span></div>
+    <div class="bar"><i class="bp" id="bp" style="width:50%"></i><i class="bg" id="bg" style="width:50%"></i></div>
+    <div class="side sg"><b id="tg">0</b><span>เขียว</span></div>
+  </div>
+</div></header>
+
+<main id="main"></main>
+
+<nav class="tabs" aria-label="เมนู"><div class="in" id="nav"></div></nav>
+<div id="ovroot"></div>
+<div id="modalroot"></div>
+
+<script>
+(function(){
+'use strict';
+const CATS = {
+  MS:{label:'ชายเดี่ยว', quota:3, pair:false},
+  MD:{label:'ชายคู่', quota:3, pair:true},
+  WD:{label:'หญิงคู่', quota:3, pair:true},
+  XD:{label:'คู่ผสม', quota:3, pair:true}
+};
+const CLR = {P:'ชมพู', G:'เขียว'};
+const SLOT_TIMES = ['10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30'];
+const BREAK_AFTER = {'11:30':'12:00–13:00 พักเที่ยง','15:00':'15:30–16:00 สรุปผล มอบรางวัล · แมตช์หลังจากนี้เกินเวลาที่วางแผนไว้'};
+const RESERVE = 9;
+
+const state = {entries:{}, matches:{}, umpires:{}, canWrite:true, mode:'local', ready:false};
+let tab = 'program', regColor = 'P', regDirty = false, filter = 'all', openMatch = null, editManual = false, query = '';
+let dbRef = null, dl = true;
+const CFG = window.APP_CONFIG || {};
+const ADMIN_KEY='badsportsday-admin';
+let spectator=false;
+function adminOk(){ if(!CFG.adminPin) return true; try{ return localStorage.getItem(ADMIN_KEY)===String(CFG.adminPin); }catch(e){ return false; } }
+const DENIED = c => c==='invalid_argument'||c==='permission-denied';
+const ME_KEY='badsportsday-me';
+let umpMode=false, me=null, wakeLock=null;
+try{ me=localStorage.getItem(ME_KEY)||null; }catch(e){}
+const umpName = id => (id&&state.umpires[id]) ? state.umpires[id].name : 'ยังไม่ระบุ';
+
+/* ---------- utils ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nm = e => e ? (e.names||[]).filter(x=>x&&x.trim()).join(' / ') : '—';
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function ask(msg, okLabel, danger){
+  return new Promise(res=>{
+    const r=$('#modalroot');
+    r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true"><p>${msg}</p><div class="row"><button class="btn" data-a="0">ยกเลิก</button><button class="btn ${danger?'warn':'pri'}" data-a="1">${esc(okLabel||'ตกลง')}</button></div></div></div>`;
+    r.querySelectorAll('button').forEach(b=>b.onclick=()=>{ r.innerHTML=''; res(b.dataset.a==='1'); });
+  });
+}
+function choose(msg, opts){
+  return new Promise(res=>{
+    const r=$('#modalroot');
+    r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true"><p>${msg}</p><div class="row" style="flex-direction:column;align-items:stretch">${opts.map((o,i)=>`<button class="btn" data-i="${i}" style="${o.style||''}">${esc(o.label)}</button>`).join('')}<button class="btn" data-i="-1">ยกเลิก</button></div></div></div>`;
+    r.querySelectorAll('button').forEach(b=>b.onclick=()=>{ r.innerHTML=''; const i=+b.dataset.i; res(i<0?null:opts[i].value); });
+  });
+}
+
+/* ---------- scoring ---------- */
+function manArr(m){ if(m.manual==null||m.manual==='') return null; if(Array.isArray(m.manual)) return m.manual; return String(m.manual).split(',').map(x=>x.split('-').map(n=>+n||0)); }
+function gameOver(a,b){ return a>=30||b>=30||((a>=21||b>=21)&&Math.abs(a-b)>=2); }
+function compute(m){
+  const r={games:[],cur:0,won:{P:0,G:0},done:false,winner:null,wo:m.wo||null,manual:false,last:null};
+  if(m.wo){ r.done=true; r.winner=m.wo==='P'?'G':'P'; r.won[r.winner]=2; return r; }
+  const man=manArr(m);
+  if(man){
+    r.manual=true;
+    man.forEach(g=>{ const a=+g[0]||0,b=+g[1]||0; if(!a&&!b) return; r.games.push([a,b]); if(!r.done&&gameOver(a,b)){ r.won[a>b?'P':'G']++; if(r.won.P>=2||r.won.G>=2){ r.done=true; r.winner=r.won.P>=2?'P':'G'; } } });
+    if(!r.games.length) r.games=[[0,0]];
+    r.cur=r.games.length-1; return r;
+  }
+  let g=[0,0]; r.games=[g];
+  for(const ch of (m.log||'')){
+    if(r.done) break;
+    if(ch==='P') g[0]++; else g[1]++;
+    r.last=ch;
+    if(gameOver(g[0],g[1])){
+      const w=g[0]>g[1]?'P':'G'; r.won[w]++;
+      if(r.won[w]>=2){ r.done=true; r.winner=w; }
+      else { g=[0,0]; r.games.push(g); r.last=null; }
+    }
+  }
+  r.cur=r.games.length-1; return r;
+}
+function statusOf(m){ const r=compute(m); if(r.done) return 'done'; if(m.started||(m.log&&m.log.length)||r.manual) return 'live'; return 'wait'; }
+const ST_LABEL={wait:'รอแข่ง',live:'กำลังแข่ง',done:'จบแล้ว'};
+function scoreText(m){
+  const r=compute(m);
+  if(r.wo) return `ชนะ W.O. (${CLR[r.wo]} ไม่มาแข่ง)`;
+  return r.games.filter(g=>g[0]||g[1]).map(g=>`${g[0]}–${g[1]}`).join(', ');
+}
+function totals(){
+  const t={P:{w:0,gw:0,pw:0},G:{w:0,gw:0,pw:0},done:0,all:0};
+  Object.values(state.matches).forEach(m=>{
+    t.all++;
+    const r=compute(m); if(!r.done) return; t.done++;
+    t[r.winner].w++;
+    t.P.gw+=r.won.P; t.G.gw+=r.won.G;
+    if(!r.wo) r.games.forEach(g=>{ t.P.pw+=g[0]; t.G.pw+=g[1]; });
+  });
+  return t;
+}
+
+/* ---------- storage ---------- */
+const LS='badsportsday-v1';
+const stale={entries:new Set(),matches:new Set()};
+function keep(col,id,v){ if((col==='entries'||col==='matches')&&v&&!CATS[v.cat]){ stale[col].add(id); return false; } return true; }
+function lsLoad(){ try{ const d=JSON.parse(localStorage.getItem(LS)||'{}'); ['entries','matches'].forEach(c=>{ state[c]={}; Object.entries(d[c]||{}).forEach(([k,v])=>{ if(keep(c,k,v)) state[c][k]=v; }); }); state.umpires=d.umpires||{}; }catch(e){} }
+function lsSave(){ try{ localStorage.setItem(LS, JSON.stringify({entries:state.entries,matches:state.matches,umpires:state.umpires})); }catch(e){} }
+const pending={}, inflight={};
+function write(col,id,data){
+  if(!state.canWrite){ toast('อุปกรณ์นี้ดูได้อย่างเดียว บันทึกไม่ได้'); return; }
+  if(data===null) delete state[col][id]; else state[col][id]=data;
+  if(state.mode==='local'){ lsSave(); return; }
+  const path=col+'/'+id; pending[path]={col,id,data};
+  if(!inflight[path]) flush(path);
+}
+async function flush(path){
+  inflight[path]=true;
+  while(pending[path]){
+    const {col,id,data}=pending[path]; delete pending[path];
+    try{ const ref=dbRef.collection(col).doc(id); if(data===null) await ref.delete(); else await ref.set(data); }
+    catch(e){
+      if(e&&DENIED(e.code)){ state.canWrite=false; renderHeader(); toast('บัญชีนี้ไม่มีสิทธิ์บันทึก เปลี่ยนเป็นโหมดดูอย่างเดียว'); }
+      else if(e&&(e.code==='quota_exceeded'||e.code==='resource-exhausted')){ toast('พื้นที่เก็บข้อมูลเต็ม ลบข้อมูลเก่าก่อนบันทึกใหม่'); }
+      else if(e&&e.code==='unavailable'){ await new Promise(r=>setTimeout(r,800+Math.random()*700)); if(!pending[path]) pending[path]={col,id,data}; }
+      else toast('บันทึกไม่สำเร็จ ลองอีกครั้ง');
+      if(e&&e.code!=='unavailable') break;
+    }
+  }
+  inflight[path]=false;
+}
+function applySnap(col,snap){
+  const next={};
+  snap.docs.forEach(d=>{ const v=d.data(); if(keep(col,d.id,v)) next[d.id]=v; });
+  // keep local optimistic copies for docs still being written
+  Object.keys(state[col]).forEach(id=>{ const p=col+'/'+id; if(inflight[p]||pending[p]) next[id]=state[col][id]; });
+  Object.keys(pending).forEach(p=>{ const v=pending[p]; if(v.col===col&&v.data===null) delete next[v.id]; });
+  state[col]=next; state.ready=true; refresh();
+}
+async function batchWrite(ops){ // ops: [col,id,data]
+  if(state.mode==='local'){ ops.forEach(([c,i,d])=>{ if(d===null) delete state[c][i]; else state[c][i]=d; }); lsSave(); return true; }
+  try{
+    for(let i=0;i<ops.length;i+=6){
+      await Promise.all(ops.slice(i,i+6).map(([c,id,d])=>{ if(d===null) delete state[c][id]; else state[c][id]=d; const ref=dbRef.collection(c).doc(id); return d===null?ref.delete():ref.set(d); }));
+    }
+    return true;
+  }catch(e){
+    if(e&&DENIED(e.code)){ state.canWrite=false; renderHeader(); toast('บัญชีนี้ไม่มีสิทธิ์บันทึก'); }
+    else toast('บันทึกไม่สำเร็จบางส่วน ลองอีกครั้ง');
+    return false;
+  }
+}
+
+/* ---------- pairing & schedule ---------- */
+function ranked(color,cat){
+  return Object.entries(state.entries).filter(([,e])=>e.color===color&&e.cat===cat&&e.rank<RESERVE&&nm(e)!=='')
+    .sort((a,b)=>a[1].rank-b[1].rank).map(([id])=>id);
+}
+function pairsFor(cat){
+  const P=ranked('P',cat), G=ranked('G',cat), n=Math.min(P.length,G.length);
+  const r1=[], r2=[];
+  for(let i=0;i<n;i++) r1.push([P[i],G[i]]);
+  if(n>=2){
+    const idx=[];
+    if(n%2===0){ for(let i=0;i<n;i+=2){ idx[i]=i+1; idx[i+1]=i; } }
+    else { for(let i=0;i<n-3;i+=2){ idx[i]=i+1; idx[i+1]=i; } const a=n-3; idx[a]=a+1; idx[a+1]=a+2; idx[a+2]=a; }
+    for(let i=0;i<n;i++) r2.push([P[i],G[idx[i]]]);
+  }
+  return {r1,r2,n,extraP:P.length-n,extraG:G.length-n};
+}
+function people(item){ return [item.p,item.g].flatMap(id=>(state.entries[id]?.names||[])).map(s=>s.trim().toLowerCase()).filter(Boolean); }
+function buildSchedule(){
+  const mk=(cat,round)=>pairsFor(cat)['r'+round].map(([p,g])=>({cat,round,p,g}));
+  const inter=(a,b)=>{ const o=[]; for(let i=0;i<Math.max(a.length,b.length);i++){ if(a[i]) o.push(a[i]); if(b[i]) o.push(b[i]); } return o; };
+  const q4=[mk('MS',1),mk('MD',1),mk('WD',1),mk('XD',1)]; const queue=[];
+  for(let i=0;i<Math.max(...q4.map(a=>a.length));i++) q4.forEach(a=>{ if(a[i]) queue.push(a[i]); });
+  const out=[]; let prev=new Set(), slot=0;
+  while(queue.length){
+    const used=new Set(), picked=[];
+    for(const strict of [true,false]){
+      for(let i=0;i<queue.length&&picked.length<2;){
+        const ppl=people(queue[i]);
+        if(ppl.some(x=>used.has(x))||(strict&&ppl.some(x=>prev.has(x)))){ i++; continue; }
+        ppl.forEach(x=>used.add(x)); picked.push(queue.splice(i,1)[0]);
+      }
+      if(picked.length===2||!queue.length) break;
+    }
+    if(!picked.length){ picked.push(queue.shift()); }
+    picked.forEach((m,ci)=>out.push({...m,slot,court:ci+1,time:SLOT_TIMES[Math.min(slot,SLOT_TIMES.length-1)]}));
+    prev=used; slot++;
+  }
+  return out.map((m,i)=>({...m,no:i+1,log:'',started:false,wo:null}));
+}
+
+/* ---------- header & nav ---------- */
+const ICONS={
+  register:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+  checkin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9"/></svg>',
+  program:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  board:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M12 4v13"/></svg>',
+  umpires:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="14" r="5"/><path d="M13 11l7-5v4l-5 3M9 14h.01"/></svg>',
+  summary:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v4a5 5 0 01-10 0V4zM5 5H3v1a3 3 0 003 3M19 5h2v1a3 3 0 01-3 3M12 13v4M8 20h8M9 17h6"/></svg>'
+};
+const TABS=[['register','ใบสมัคร'],['checkin','เช็คอิน'],['program','โปรแกรม'],['board','จอสด'],['umpires','กรรมการ'],['summary','สรุปผล']];
+function renderNav(){
+  $('#nav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" ${tab===k?'aria-current="page"':''}>${ICONS[k]}<span>${l}</span></button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+}
+function go(t){ if(tab==='register'&&regDirty&&t!=='register'){ ask('ยังไม่ได้บันทึกใบสมัคร ต้องการออกจากหน้านี้หรือไม่','ออกโดยไม่บันทึก',true).then(ok=>{ if(ok){ regDirty=false; tab=t; renderAll(); } }); return; } tab=t; renderAll(); window.scrollTo(0,0); }
+function renderHeader(){
+  const t=totals(); $('#tp').textContent=t.P.w; $('#tg').textContent=t.G.w;
+  const s=t.P.w+t.G.w; const pp=s?t.P.w/s*100:50;
+  $('#bp').style.width=pp+'%'; $('#bg').style.width=(100-pp)+'%';
+  $('#ro').innerHTML=state.canWrite?'':'<span class="ro">ดูอย่างเดียว</span>';
+}
+
+/* ---------- register ---------- */
+function regDraft(){
+  const d={};
+  Object.keys(CATS).forEach(cat=>{
+    const rows=[]; const mine=Object.entries(state.entries).filter(([,e])=>e.color===regColor&&e.cat===cat);
+    const q=Math.max(CATS[cat].quota,...mine.filter(([,e])=>e.rank<RESERVE).map(([,e])=>e.rank));
+    const blank=()=>CATS[cat].pair?['','']:[''];
+    for(let r=1;r<=q;r++){ const id=`${regColor}-${cat}-${r}`; const e=state.entries[id]; rows.push({id,rank:r,names:e?[...e.names]:blank(),dept:e?.dept||''}); }
+    const res=mine.filter(([,e])=>e.rank>=RESERVE).sort((a,b)=>a[0].localeCompare(b[0]));
+    res.forEach(([id,e])=>rows.push({id,rank:RESERVE,names:[...e.names],dept:e.dept||''}));
+    let k=1; while(state.entries[`${regColor}-${cat}-R${k}`]) k++;
+    rows.push({id:`${regColor}-${cat}-R${k}`,rank:RESERVE,names:blank(),dept:''});
+    d[cat]=rows;
+  });
+  return d;
+}
+let draft=null;
+function renderRegister(){
+  if(!draft) draft=regDraft();
+  const m=$('#main');
+  m.innerHTML=`<h2>ข้อมูลใบสมัคร</h2><p class="lead">ลำดับที่ 1 ของสีชมพูพบลำดับที่ 1 ของสีเขียว แก้ชื่อหรือสลับคู่ได้ แล้วกดบันทึก แถวที่เว้นว่างจะไม่ถูกจัดคู่</p>
+  <section class="card regsec"><h3>นำเข้าจาก Google Sheet และจับคู่แบบสุ่ม</h3>
+    <p class="lead" style="margin:0 0 8px">เลือกไฟล์ CSV ของชีตคำตอบ หรือคัดลอกทั้งตารางในชีต (รวมแถวหัวตาราง) มาวางในช่องนี้ ระบบจะสุ่มจับคู่ประเภทคู่ภายในสีเดียวกัน สุ่มลำดับ แล้วสร้างโปรแกรมใหม่ทั้งหมด</p>
+    <input type="file" id="impfile" accept=".csv,.tsv,.txt,text/csv" style="margin-bottom:8px;max-width:100%">
+    <textarea id="imptext" rows="4" placeholder="วางข้อมูลที่คัดลอกจาก Google Sheet ที่นี่" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="impgo" ${state.canWrite?'':'disabled'}>นำเข้าและจับคู่แบบสุ่ม</button></div>
+  </section>
+  <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="เลือกสี"><button class="cp" aria-pressed="${regColor==='P'}" data-c="P">สีชมพู</button><button class="cg" aria-pressed="${regColor==='G'}" data-c="G">สีเขียว</button></div></div>
+  ${Object.keys(CATS).map(cat=>{ const c=CATS[cat]; return `<section class="card regsec"><h3>${c.label} <span class="tag">${draft[cat].filter(r=>r.rank<RESERVE&&r.names.some(Boolean)).length}${c.pair?' คู่':' คน'}</span></h3>
+    <table class="regtable"><tbody>${draft[cat].map((r,i)=>`<tr><td class="rk">${r.rank===RESERVE?'สำรอง':'มือ '+r.rank}</td>
+      <td><input data-cat="${cat}" data-i="${i}" data-k="n0" value="${esc(r.names[0]||'')}" placeholder="${c.pair?'ผู้เล่นคนที่ 1':'ชื่อ–สกุล'}" aria-label="${c.label} ${r.rank===RESERVE?'สำรอง':'มือ '+r.rank}"></td>
+      ${c.pair?`<td><input data-cat="${cat}" data-i="${i}" data-k="n1" value="${esc(r.names[1]||'')}" placeholder="ผู้เล่นคนที่ 2" aria-label="คู่ที่ ${r.rank} คนที่ 2"></td>`:''}
+      <td style="width:28%"><input data-cat="${cat}" data-i="${i}" data-k="dept" value="${esc(r.dept)}" placeholder="แผนก" aria-label="แผนก"></td></tr>`).join('')}</tbody></table></section>`; }).join('')}
+  <div class="savebar"><button class="btn pri" id="savereg" ${state.canWrite?'':'disabled'}>บันทึกใบสมัครสี${CLR[regColor]}</button></div>`;
+  m.querySelectorAll('.seg button').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.c===regColor) return;
+    if(regDirty&&!(await ask('ยังไม่ได้บันทึกสี'+CLR[regColor]+' ต้องการเปลี่ยนสีโดยไม่บันทึกหรือไม่','เปลี่ยนสี',true))) return;
+    regColor=b.dataset.c; regDirty=false; draft=null; renderRegister();
+  });
+  m.querySelectorAll('input[data-cat]').forEach(inp=>inp.oninput=()=>{
+    const r=draft[inp.dataset.cat][+inp.dataset.i]; const k=inp.dataset.k;
+    if(k==='dept') r.dept=inp.value; else r.names[+k.slice(1)]=inp.value; regDirty=true;
+  });
+  $('#savereg').onclick=saveRegister;
+  $('#impfile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ $('#imptext').value=String(rd.result||''); toast('อ่านไฟล์แล้ว กดนำเข้าเพื่อจับคู่'); }; rd.readAsText(f,'utf-8'); };
+  $('#impgo').onclick=()=>importSheet($('#imptext').value);
+}
+
+/* ---------- import & random pairing ---------- */
+function parseTable(text){
+  text=String(text||'').replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/)[0]||''; const d=first.includes('\t')?'\t':',';
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){ const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; }
+    else if(ch==='"'&&cell==='') q=true;
+    else if(ch===d){ row.push(cell); cell=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; }
+    else cell+=ch; }
+  if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+  return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(Boolean));
+}
+function readApplicants(text){
+  const rows=parseTable(text); if(rows.length<2) throw new Error('ไม่พบข้อมูล ต้องมีแถวหัวตารางและรายชื่ออย่างน้อย 1 แถว');
+  const h=rows[0]; const find=f=>h.findIndex(f);
+  const iCS=find(x=>x.startsWith('สีและเพศ')), iC=find(x=>x==='สี'), iS=find(x=>x==='เพศ');
+  const iN=find(x=>x.startsWith('ชื่อ')), iPh=find(x=>x.startsWith('เบอร์')), iD=find(x=>x.startsWith('แผนก'));
+  const iCat=h.map((x,i)=>x.startsWith('ประเภท')?i:-1).filter(i=>i>=0);
+  if(iN<0||!iCat.length||(iCS<0&&iC<0)) throw new Error('หาคอลัมน์ ชื่อ–สกุล สี หรือ ประเภทที่สมัคร ไม่เจอ ตรวจว่าคัดลอกแถวหัวตารางมาด้วย');
+  const map={};
+  rows.slice(1).forEach(r=>{
+    const cs=iCS>=0?r[iCS]:((r[iC]||'')+' '+(r[iS]||''));
+    const color=/ชมพู|ม่วง/.test(cs)?'P':(/เขียว/.test(cs)?'G':null);
+    const sex=/หญิง/.test(cs)?'F':(/ชาย/.test(cs)?'M':null);
+    const name=(r[iN]||'').trim(); if(!color||!sex||!name) return;
+    const txt=iCat.map(i=>r[i]||'').join(',');
+    const cats=new Set();
+    txt.split(',').forEach(t=>{ if(/คู่ผสม/.test(t)) cats.add('XD'); else if(/ชายเดี่ยว/.test(t)) cats.add('MS'); else if(/ชายคู่/.test(t)) cats.add('MD'); else if(/หญิงคู่/.test(t)) cats.add('WD'); });
+    if(sex==='F'){ cats.delete('MS'); cats.delete('MD'); } else cats.delete('WD');
+    const key=((iPh>=0?r[iPh]:'')||'').replace(/\D/g,'')||name.toLowerCase();
+    map[key]={name,color,sex,dept:iD>=0?(r[iD]||'').trim():'',cats:[...cats]};
+  });
+  return Object.values(map);
+}
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function randomEntries(people){
+  const out={}, sum={P:{},G:{}};
+  ['P','G'].forEach(c=>{
+    const of=(sex,cat)=>shuffle(people.filter(p=>p.color===c&&p.sex===sex&&p.cats.includes(cat)));
+    const put=(cat,rank,list,resK)=>{ const id=rank<RESERVE?`${c}-${cat}-${rank}`:`${c}-${cat}-R${resK}`; out[id]={color:c,cat,rank,names:list.map(p=>p.name),dept:[...new Set(list.map(p=>p.dept).filter(Boolean))].join(' / '),checked:list.map(()=>false)}; };
+    const ms=of('M','MS'); ms.forEach((p,i)=>put('MS',i+1,[p])); sum[c].MS=ms.length;
+    [['MD','M','M'],['WD','F','F']].forEach(([cat,sx])=>{ const l=of(sx,cat); let n=0; for(let i=0;i+1<l.length;i+=2){ n++; put(cat,n,[l[i],l[i+1]]); } if(l.length%2) put(cat,RESERVE,[l[l.length-1]],1); sum[c][cat]=n; });
+    const xm=of('M','XD'), xf=of('F','XD'), n=Math.min(xm.length,xf.length);
+    for(let i=0;i<n;i++) put('XD',i+1,[xm[i],xf[i]]);
+    [...xm.slice(n),...xf.slice(n)].forEach((p,k)=>put('XD',RESERVE,[p],k+1)); sum[c].XD=n;
+  });
+  return {out,sum};
+}
+async function importSheet(text){
+  let people;
+  try{ people=readApplicants(text); }catch(e){ toast(e.message); return; }
+  if(!people.length){ toast('ไม่พบผู้สมัครที่มีสีและเพศครบ'); return; }
+  const played=Object.values(state.matches).some(x=>statusOf(x)!=='wait');
+  if(!(await ask(`พบผู้สมัคร ${people.length} คน การนำเข้าจะแทนที่รายชื่อและโปรแกรมเดิมทั้งหมด${played?' รวมผลการแข่งขันที่บันทึกไว้':''} ยืนยันหรือไม่`,'นำเข้าและจับคู่',played))) return;
+  const {out,sum}=randomEntries(people);
+  const ops=[...Object.keys(state.entries),...stale.entries].filter(id=>!out[id]).map(id=>['entries',id,null]);
+  Object.entries(out).forEach(([id,d])=>ops.push(['entries',id,d]));
+  if(!(await batchWrite(ops))) return;
+  stale.entries.clear(); state.entries=out; draft=null; regDirty=false;
+  const list=autoAssign(buildSchedule(),null,true);
+  const mops=[...Object.keys(state.matches),...stale.matches].map(id=>['matches',id,null]);
+  list.forEach(x=>{ const id='m'+String(x.no).padStart(2,'0'); const i=mops.findIndex(o=>o[1]===id); if(i>=0) mops.splice(i,1); mops.push(['matches',id,x]); });
+  if(!(await batchWrite(mops))) return;
+  stale.matches.clear();
+  const lines=Object.keys(CATS).map(k=>`${CATS[k].label}: ชมพู ${sum.P[k]||0} · เขียว ${sum.G[k]||0} → ${Math.min(sum.P[k]||0,sum.G[k]||0)} แมตช์`).join('<br>');
+  const last=list[list.length-1];
+  $('#imptext').value='';
+  renderAll();
+  await ask(`จับคู่แบบสุ่มเสร็จแล้ว (จำนวนคน/คู่ ต่อสี)<br>${lines}<br><br>รวม ${list.length} แมตช์${last?` จบประมาณ ${addMin(last.time,30)} น.`:''}<br>คนที่เหลือคู่ถูกใส่เป็นสำรอง`,'ดูโปรแกรม');
+  go('program');
+}
+async function saveRegister(){
+  const ops=[];
+  Object.keys(draft).forEach(cat=>draft[cat].forEach(r=>{
+    const names=r.names.map(s=>s.trim());
+    const has=names.some(Boolean); const old=state.entries[r.id];
+    if(!has){ if(old) ops.push(['entries',r.id,null]); return; }
+    const checked=names.map((n,i)=>!!(old&&old.names[i]===n&&old.checked&&old.checked[i]));
+    const data={color:regColor,cat,rank:r.rank,names,dept:r.dept.trim(),checked};
+    if(!old||JSON.stringify(old)!==JSON.stringify(data)) ops.push(['entries',r.id,data]);
+  }));
+  if(!ops.length){ regDirty=false; toast('ไม่มีข้อมูลเปลี่ยนแปลง'); return; }
+  $('#savereg').disabled=true;
+  const ok=await batchWrite(ops);
+  if(ok){ regDirty=false; draft=null; toast('บันทึกใบสมัครสี'+CLR[regColor]+'แล้ว'); }
+  renderAll();
+}
+
+/* ---------- check-in ---------- */
+function renderCheckin(){
+  const m=$('#main');
+  const all=Object.entries(state.entries);
+  let tot=0, inn=0; all.forEach(([,e])=>e.names.forEach((n,i)=>{ if(n){ tot++; if(e.checked&&e.checked[i]) inn++; } }));
+  if(!all.length){ m.innerHTML=`<h2>เช็คอินนักกีฬา</h2><div class="empty card"><p>ยังไม่มีรายชื่อนักกีฬา กรอกข้อมูลใบสมัครก่อน</p><button class="btn pri" id="gor">ไปที่ใบสมัคร</button></div>`; $('#gor').onclick=()=>go('register'); return; }
+  const q=query.trim().toLowerCase();
+  const col=c=>{
+    const list=all.filter(([,e])=>e.color===c).sort((a,b)=>Object.keys(CATS).indexOf(a[1].cat)-Object.keys(CATS).indexOf(b[1].cat)||a[1].rank-b[1].rank)
+      .filter(([,e])=>!q||e.names.some(n=>n.toLowerCase().includes(q)));
+    let ct=0,ci=0; all.filter(([,e])=>e.color===c).forEach(([,e])=>e.names.forEach((n,i)=>{ if(n){ct++; if(e.checked&&e.checked[i]) ci++;} }));
+    return `<section class="card"><div class="cihead"><h3 class="${c==='P'?'pdot':'gdot'}">สี${CLR[c]}</h3><span class="num">${ci}/${ct}</span></div>
+      ${list.map(([id,e])=>`<div class="cientry"><div class="meta">${CATS[e.cat].label} · ${e.rank===RESERVE?'สำรอง':'มือ '+e.rank}${e.dept?' · '+esc(e.dept):''}</div>
+        ${e.names.map((n,i)=>n?`<button class="chip" data-id="${id}" data-i="${i}" aria-pressed="${!!(e.checked&&e.checked[i])}"><span class="box"></span>${esc(n)}</button>`:'').join('')}</div>`).join('')||'<div class="cientry meta">ไม่พบรายชื่อ</div>'}</section>`;
+  };
+  m.innerHTML=`<h2>เช็คอินนักกีฬา</h2><p class="lead">แตะชื่อเมื่อนักกีฬามารายงานตัว มาแล้ว <b class="num">${inn}</b> จาก <b class="num">${tot}</b> คน</p>
+  <input class="search" id="q" type="search" placeholder="ค้นหาชื่อ" value="${esc(query)}" aria-label="ค้นหาชื่อนักกีฬา">
+  <div class="cicols" id="cicols">${col('P')}${col('G')}</div>`;
+  const bind=()=>m.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    const e=state.entries[b.dataset.id]; if(!e) return;
+    const checked=e.names.map((_,i)=>!!(e.checked&&e.checked[i])); const i=+b.dataset.i; checked[i]=!checked[i];
+    write('entries',b.dataset.id,{...e,checked}); refresh();
+  });
+  bind();
+  const qi=$('#q'); qi.oninput=()=>{ query=qi.value; $('#cicols').innerHTML=col('P')+col('G'); bind(); };
+}
+function checkedIn(id){ const e=state.entries[id]; return !!e&&e.names.every((n,i)=>!n||(e.checked&&e.checked[i])); }
+
+/* ---------- program ---------- */
+function matchCard(id,m){
+  const st=statusOf(m), r=compute(m), P=state.entries[m.p], G=state.entries[m.g];
+  const miss=st==='wait'&&(!checkedIn(m.p)||!checkedIn(m.g));
+  const gs=side=>r.games.filter(g=>g[0]||g[1]).map(g=>side==='P'?g[0]:g[1]).join(' ');
+  return `<button class="mc ${st}" data-m="${id}">
+    <div class="top"><span>#${m.no} · ${CATS[m.cat].label} · คอร์ต ${m.court}</span><span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></div>
+    <div class="ln ${r.winner==='P'?'win':''}"><span class="sw p"></span><span class="nm">${esc(nm(P))}</span><span class="sc">${r.wo?(r.winner==='P'?'ชนะ':'ไม่มา'):gs('P')}</span></div>
+    <div class="ln ${r.winner==='G'?'win':''}"><span class="sw g"></span><span class="nm">${esc(nm(G))}</span><span class="sc">${r.wo?(r.winner==='G'?'ชนะ':'ไม่มา'):gs('G')}</span></div>
+    <div class="ump">กรรมการ: <b>${esc(umpName(m.ump))}</b></div>
+    ${miss?'<div class="nochk">ยังเช็คอินไม่ครบ</div>':''}</button>`;
+}
+function renderProgram(){
+  const m=$('#main'); const ms=Object.entries(state.matches).sort((a,b)=>a[1].no-b[1].no);
+  const nEnt=Object.keys(state.entries).length;
+  const warn=[]; Object.keys(CATS).forEach(cat=>{ const p=pairsFor(cat); if(p.extraP) warn.push(`${CATS[cat].label}: สีชมพูมีเกิน ${p.extraP} ${CATS[cat].pair?'คู่':'คน'} ไม่มีคู่แข่ง`); if(p.extraG) warn.push(`${CATS[cat].label}: สีเขียวมีเกิน ${p.extraG} ${CATS[cat].pair?'คู่':'คน'} ไม่มีคู่แข่ง`); });
+  const genBtn=`<button class="btn ${ms.length?'':'pri'}" id="gen" ${state.canWrite&&nEnt?'':'disabled'}>${ms.length?'จัดคู่ใหม่':'จัดคู่และสร้างโปรแกรม'}</button>`;
+  if(!ms.length){
+    m.innerHTML=`<h2>โปรแกรมการแข่งขัน</h2><div class="empty card"><p>${nEnt?'พร้อมสร้างโปรแกรม แข่งรอบเดียว คู่ลำดับที่ 1 ของแต่ละสีพบกัน ลำดับที่ 2 พบกัน ตามลำดับ':'ยังไม่มีข้อมูลใบสมัคร กรอกรายชื่อทั้งสองสีก่อนจัดคู่'}</p>${nEnt?genBtn:'<button class="btn pri" id="gor">ไปที่ใบสมัคร</button>'}</div>${warn.map(w=>`<div class="note">${esc(w)}</div>`).join('')}`;
+    if($('#gen')) $('#gen').onclick=generate; if($('#gor')) $('#gor').onclick=()=>go('register'); return;
+  }
+  const cnt={all:ms.length,wait:0,live:0,done:0}; ms.forEach(([,x])=>cnt[statusOf(x)]++);
+  const show=ms.filter(([,x])=>filter==='all'||statusOf(x)===filter);
+  const slots={}; show.forEach(([id,x])=>{ (slots[x.slot]=slots[x.slot]||{time:x.time,list:[]}).list.push([id,x]); });
+  let html=''; Object.keys(slots).map(Number).sort((a,b)=>a-b).forEach(s=>{
+    const sl=slots[s]; sl.list.sort((a,b)=>a[1].court-b[1].court);
+    html+=`<div class="slot"><div class="t">${sl.time}</div><div class="courts">${sl.list.map(([id,x])=>matchCard(id,x)).join('')}</div></div>`;
+    if(BREAK_AFTER[sl.time]&&filter==='all') html+=`<div class="break">${BREAK_AFTER[sl.time]}</div>`;
+  });
+  m.innerHTML=`<div class="sharehead"><h2>โปรแกรมการแข่งขัน</h2><button class="btn sharebtn" id="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>แชร์</button></div><p class="lead">${ms.length} แมตช์ · จบแล้ว ${cnt.done} · แตะการ์ดเพื่อนับคะแนนหรือให้ W.O.</p>
+    <div class="row filters"><div class="seg" role="group" aria-label="กรองสถานะ">${[['all','ทั้งหมด'],['wait','รอแข่ง'],['live','กำลังแข่ง'],['done','จบแล้ว']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="num">${cnt[k]}</span></button>`).join('')}</div></div>
+    ${html||'<div class="empty">ไม่มีแมตช์ในสถานะนี้</div>'}
+    <div class="row" style="margin-top:20px">${genBtn}</div>`;
+  m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; renderProgram(); });
+  m.querySelectorAll('.mc').forEach(b=>b.onclick=()=>openM(b.dataset.m));
+  $('#gen').onclick=generate;
+  $('#share').onclick=openShare;
+}
+
+/* ---------- share ---------- */
+const baseUrl=()=>location.origin+location.pathname;
+function programText(){
+  const ms=Object.values(state.matches).sort((a,b)=>a.no-b.no); const t=totals();
+  const lines=['🏸 โปรแกรมแบดมินตันกีฬาสี 15 ธ.ค. 2569 เวลา 10:00–16:00 โรงยิมเขื่อนรัชชประภา', `คะแนนสี ชมพู ${t.P.w} : ${t.G.w} เขียว (จบแล้ว ${t.done}/${t.all})`, ''];
+  let last='';
+  ms.forEach(x=>{
+    if(x.time!==last){ lines.push('⏰ '+x.time); last=x.time; }
+    const st=statusOf(x); const res=st==='done'?' ✅ '+(x.wo?'W.O. ':'')+scoreText(x).replace(/^ชนะ W\.O\. /,''):(st==='live'?' 🔴 กำลังแข่ง':'');
+    lines.push(`#${x.no} ค.${x.court} ${CATS[x.cat].label}: ${nm(state.entries[x.p])} (ชมพู) พบ ${nm(state.entries[x.g])} (เขียว)${res}`);
+  });
+  lines.push('', 'ดูคะแนนสด: '+baseUrl()+'#live');
+  return lines.join('\n');
+}
+const lineShare=text=>window.open('https://line.me/R/share?text='+encodeURIComponent(text),'_blank','noopener');
+async function copyText(text,msg){
+  try{ await navigator.clipboard.writeText(text); toast(msg); return; }catch(e){}
+  try{ const ta=document.createElement('textarea'); ta.value=text; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast(msg); }catch(e){ toast('คัดลอกไม่สำเร็จ'); }
+}
+function openShare(){
+  const live=baseUrl()+'#live', ump=baseUrl()+'#umpire';
+  const r=$('#modalroot');
+  r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="แชร์โปรแกรม"><p><b>แชร์โปรแกรมการแข่งขัน</b></p><div class="shlist">
+    <button class="btn line" data-s="line-prog">ส่งโปรแกรมทาง LINE<small>ตารางทุกแมตช์ พร้อมผลล่าสุดและลิงก์คะแนนสด</small></button>
+    <button class="btn line" data-s="line-live">ส่งลิงก์คะแนนสดทาง LINE<small>สำหรับผู้ชมและนักกีฬา ดูได้อย่างเดียว</small></button>
+    <button class="btn line" data-s="line-ump">ส่งลิงก์กรรมการทาง LINE<small>กรรมการเลือกชื่อ ใส่ PIN แล้วกดคะแนนได้</small></button>
+    ${navigator.share?'<button class="btn" data-s="native">แชร์ผ่านแอปอื่น</button>':''}
+    <button class="btn" data-s="copy-prog">คัดลอกโปรแกรม</button>
+    <button class="btn" data-s="copy-live">คัดลอกลิงก์คะแนนสด</button>
+    <button class="btn" data-s="close">ปิด</button></div></div></div>`;
+  r.querySelector('.mask').onclick=e=>{ if(e.target.classList.contains('mask')) r.innerHTML=''; };
+  r.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.s; r.innerHTML='';
+    if(k==='line-prog') lineShare(programText());
+    else if(k==='line-live') lineShare('🏸 ดูคะแนนสดแบดมินตันกีฬาสี ชมพู–เขียว\n'+live);
+    else if(k==='line-ump') lineShare('🏸 ลิงก์สำหรับกรรมการ เปิดแล้วเลือกชื่อและใส่ PIN ของตัวเอง\n'+ump);
+    else if(k==='native'){ try{ await navigator.share({title:'โปรแกรมแบดมินตันกีฬาสี',text:programText()}); }catch(e){} }
+    else if(k==='copy-prog') copyText(programText(),'คัดลอกโปรแกรมแล้ว');
+    else if(k==='copy-live') copyText(live,'คัดลอกลิงก์แล้ว');
+  });
+}
+async function generate(){
+  const existing=Object.keys(state.matches);
+  if(existing.length){
+    const played=Object.values(state.matches).some(x=>statusOf(x)!=='wait');
+    if(!(await ask(played?'มีผลการแข่งขันบันทึกไว้แล้ว การจัดคู่ใหม่จะลบผลทั้งหมด ยืนยันหรือไม่':'จัดคู่ใหม่จากข้อมูลใบสมัครล่าสุด โปรแกรมเดิมจะถูกแทนที่','จัดคู่ใหม่',played))) return;
+  }
+  const list=autoAssign(buildSchedule(),null,true);
+  if(!list.length){ toast('ยังจัดคู่ไม่ได้ ต้องมีรายชื่อทั้งสองสีในประเภทเดียวกัน'); return; }
+  const ops=[...existing,...stale.matches].map(id=>['matches',id,null]); stale.matches.clear();
+  list.forEach(x=>{ const id='m'+String(x.no).padStart(2,'0'); const i=ops.findIndex(o=>o[1]===id); if(i>=0) ops.splice(i,1); ops.push(['matches',id,x]); });
+  const ok=await batchWrite(ops);
+  if(ok){ const last=list[list.length-1]; toast(`สร้างโปรแกรม ${list.length} แมตช์ จบประมาณ ${addMin(last.time,30)} น.`); }
+  filter='all'; renderAll();
+}
+function autoAssign(list, baseLoad, fresh){
+  const ups=Object.entries(state.umpires);
+  list.forEach(m=>{ m.ump=null; });
+  if(!ups.length) return list;
+  const load={}; ups.forEach(([id])=>load[id]=(baseLoad&&baseLoad[id])||0);
+  const bySlot={}; list.forEach(m=>{ (bySlot[m.slot]=bySlot[m.slot]||[]).push(m); });
+  const busy={}; if(!fresh) Object.values(state.matches).forEach(x=>{ if(x.ump&&!list.includes(x)&&statusOf(x)!=='wait') (busy[x.slot]=busy[x.slot]||new Set()).add(x.ump); });
+  let turn=0;
+  Object.keys(bySlot).map(Number).sort((a,b)=>a-b).forEach(sl=>{
+    const ms=bySlot[sl].sort((a,b)=>a.court-b.court);
+    const playing=new Set(ms.flatMap(m=>people(m)));
+    if(!fresh) Object.values(state.matches).forEach(x=>{ if(x.slot===sl&&!ms.includes(x)) people(x).forEach(n=>playing.add(n)); });
+    const used=new Set(busy[sl]||[]);
+    ms.forEach(m=>{
+      const want=turn%2===0?'P':'G'; turn++;
+      const cand=ups.filter(([id,u])=>!used.has(id)&&!playing.has(u.name.trim().toLowerCase()));
+      if(!cand.length) return;
+      const pen=u=>u.color===want?0:(u.color==='N'?1:2);
+      cand.sort((a,b)=>(load[a[0]]*3+pen(a[1]))-(load[b[0]]*3+pen(b[1]))||a[1].name.localeCompare(b[1].name,'th'));
+      const id=cand[0][0]; m.ump=id; used.add(id); load[id]++;
+    });
+  });
+  return list;
+}
+function addMin(t,n){ const [h,m]=t.split(':').map(Number); const x=h*60+m+n; return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
+
+/* ---------- match overlay ---------- */
+function openM(id){ openMatch=id; editManual=false; renderOverlay(); if(umpMode&&navigator.wakeLock&&!wakeLock){ navigator.wakeLock.request('screen').then(l=>{ wakeLock=l; l.addEventListener('release',()=>{ wakeLock=null; }); }).catch(()=>{}); } }
+function closeM(){ if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; } openMatch=null; editManual=false; $('#ovroot').innerHTML=''; document.body.style.overflow=''; refresh(); }
+function renderOverlay(){
+  const root=$('#ovroot'); const m=state.matches[openMatch];
+  if(!m){ root.innerHTML=''; return; }
+  document.body.style.overflow='hidden';
+  const r=compute(m), st=statusOf(m), P=state.entries[m.p], G=state.entries[m.g];
+  const g=r.games[r.cur]||[0,0];
+  const cw=state.canWrite&&!spectator&&(!umpMode||m.ump===me);
+  const half=(side,e)=>{
+    const pts=r.done&&!r.wo?'':(r.wo?(r.winner===side?'W':'–'):g[side==='P'?0:1]);
+    const dim=r.done&&r.winner!==side;
+    return `<div class="half ${side.toLowerCase()} ${dim?'dim':''}">
+      ${r.winner===side?'<span class="crown">ชนะ</span>':''}
+      <div class="who">${esc(nm(e))}</div><div class="gw">สี${CLR[side]} · ชนะ ${r.won[side]} เกม</div>
+      <div class="pts" aria-live="polite">${r.done&&!r.wo?r.won[side]:pts}</div>
+      ${!r.done&&!r.manual&&cw?`<button class="plus" data-add="${side}" aria-label="เพิ่มแต้มสี${CLR[side]}">+1</button>`:''}
+    </div>`;
+  };
+  const rows=r.wo?'':[0,1,2].map(i=>{ const gg=editManual?((manArr(m)&&manArr(m)[i])||r.games[i]||[0,0]):r.games[i]; if(!editManual&&(!gg||(!gg[0]&&!gg[1]&&i!==r.cur))) return '';
+    return `<tr><td>เกม ${i+1}</td><td>${editManual?`<input type="number" min="0" max="30" inputmode="numeric" data-g="${i}" data-s="0" value="${gg[0]||0}" aria-label="เกม ${i+1} ชมพู">`:gg[0]}</td><td>${editManual?`<input type="number" min="0" max="30" inputmode="numeric" data-g="${i}" data-s="1" value="${gg[1]||0}" aria-label="เกม ${i+1} เขียว">`:gg[1]}</td></tr>`; }).join('');
+  let banner='';
+  if(r.done) banner=`<div class="banner ${r.winner.toLowerCase()}">สี${CLR[r.winner]}ชนะ ${r.wo?'W.O.':r.won[r.winner]+'–'+r.won[r.winner==='P'?'G':'P']+' เกม'} ได้ 1 คะแนนสี</div>`;
+  else if(st==='wait') banner=`<div class="hint">${checkedIn(m.p)&&checkedIn(m.g)?'นักกีฬาเช็คอินครบแล้ว':'นักกีฬายังเช็คอินไม่ครบ'} · แตะ +1 เพื่อเริ่มนับคะแนน</div>`;
+  else if(!r.manual) banner=`<div class="hint">เกมที่ ${r.cur+1} · แรลลี่พอยต์ 21 แต้ม ต้องนำ 2 แต้ม ไม่เกิน 30${r.last?' · สี'+CLR[r.last]+'เสิร์ฟ':''}</div>`;
+  root.innerHTML=`<div class="ov" role="dialog" aria-modal="true" aria-label="แมตช์ที่ ${m.no}">
+    <div class="ovh"><button class="x" id="cls" aria-label="ปิด">✕</button><div class="info"><b>แมตช์ #${m.no} · ${CATS[m.cat].label}</b><span>คอร์ต ${m.court} · ${m.time} น. · กรรมการ ${esc(umpName(m.ump))} · <span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></span></div></div>
+    <div class="ovb">
+      <div class="court">${half('P',P)}${half('G',G)}</div>
+      ${banner}
+      ${umpMode&&m.ump!==me?'<div class="note">แมตช์นี้ไม่ได้อยู่ในความรับผิดชอบของคุณ ดูคะแนนได้อย่างเดียว</div>':''}
+      ${!r.wo?`<table class="gtable"><thead><tr><th>เกม</th><th class="pdot">ชมพู</th><th class="gdot">เขียว</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+      ${cw?`<div class="acts">
+        ${!r.manual&&!r.wo&&(m.log||'').length?'<button class="btn" id="undo">ย้อนแต้มล่าสุด</button>':''}
+        ${editManual?'<button class="btn pri" id="savem">บันทึกผล</button><button class="btn" id="cancm">ยกเลิก</button>':(!r.wo?'<button class="btn" id="edit">แก้ไขผลด้วยตนเอง</button>':'')}
+        ${!r.done?'<button class="btn warn" id="wo">ให้ W.O.</button>':''}
+        ${st!=='wait'&&!umpMode?'<button class="btn warn" id="reset">ล้างผลแมตช์นี้</button>':''}
+      </div>`:''}
+      ${!umpMode&&!spectator&&state.canWrite?`<label style="display:block;margin-top:18px;font-size:.85rem;color:var(--ink2)">กรรมการผู้ตัดสินแมตช์นี้<br><select class="ovsel" id="umpsel" style="width:100%;margin-top:4px"><option value="">ยังไม่ระบุ</option>${Object.entries(state.umpires).sort((a,b)=>a[1].name.localeCompare(b[1].name,'th')).map(([id,u])=>`<option value="${id}" ${m.ump===id?'selected':''}>${esc(u.name)} (${u.color==='N'?'กลาง':'สี'+CLR[u.color]})</option>`).join('')}</select></label>`:''}
+    </div></div>`;
+  $('#cls').onclick=closeM;
+  if($('#umpsel')) $('#umpsel').onchange=e=>{ const cur=state.matches[openMatch]; write('matches',openMatch,{...cur,ump:e.target.value||null}); toast('เปลี่ยนกรรมการแล้ว'); refresh(); };
+  root.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
+    const cur=state.matches[openMatch]; if(compute(cur).done) return;
+    const log=(cur.log||'')+b.dataset.add; const nx={...cur,log,started:true};
+    write('matches',openMatch,nx); const rr=compute(nx);
+    if(rr.done) toast('จบแมตช์ สี'+CLR[rr.winner]+'ชนะ'); else if(rr.cur>compute(cur).cur) toast('จบเกมที่ '+rr.cur);
+    if(navigator.vibrate) try{navigator.vibrate(15);}catch(e){}
+    refresh();
+  });
+  if($('#undo')) $('#undo').onclick=()=>{ const cur=state.matches[openMatch]; write('matches',openMatch,{...cur,log:(cur.log||'').slice(0,-1)}); refresh(); };
+  if($('#edit')) $('#edit').onclick=()=>{ editManual=true; renderOverlay(); };
+  if($('#cancm')) $('#cancm').onclick=()=>{ editManual=false; renderOverlay(); };
+  if($('#savem')) $('#savem').onclick=()=>{
+    const games=[[0,0],[0,0],[0,0]];
+    root.querySelectorAll('input[data-g]').forEach(i=>{ games[+i.dataset.g][+i.dataset.s]=Math.max(0,Math.min(30,parseInt(i.value,10)||0)); });
+    const cur=state.matches[openMatch]; editManual=false;
+    write('matches',openMatch,{...cur,manual:games.map(g=>g.join('-')).join(','),log:'',started:true}); toast('บันทึกผลแล้ว'); refresh();
+  };
+  if($('#wo')) $('#wo').onclick=async()=>{
+    const side=await choose('ฝ่ายใดไม่มาแข่ง (เรียกชื่อแล้วไม่มาภายใน 10 นาที) อีกฝ่ายจะชนะ W.O. 2–0 เกม',[
+      {label:'สีชมพูไม่มา — '+nm(P),value:'P'},{label:'สีเขียวไม่มา — '+nm(G),value:'G'}]);
+    if(!side) return; const cur=state.matches[openMatch];
+    write('matches',openMatch,{...cur,wo:side}); toast('สี'+CLR[side==='P'?'G':'P']+'ชนะ W.O.'); refresh();
+  };
+  if($('#reset')) $('#reset').onclick=async()=>{
+    if(!(await ask('ล้างคะแนนและผลของแมตช์ #'+m.no+' ทั้งหมด','ล้างผล',true))) return;
+    const cur={...state.matches[openMatch]}; delete cur.manual; write('matches',openMatch,{...cur,log:'',started:false,wo:null}); refresh();
+  };
+}
+
+/* ---------- board ---------- */
+function renderBoard(){
+  const m=$('#main'); const t=totals(); const ms=Object.entries(state.matches).sort((a,b)=>a[1].no-b[1].no);
+  const live=ms.filter(([,x])=>statusOf(x)==='live');
+  const next=ms.filter(([,x])=>statusOf(x)==='wait').slice(0,4);
+  const courtBox=c=>{
+    const pick=live.find(([,x])=>x.court===c);
+    if(!pick) return `<div class="card bc"><div class="hd"><span>คอร์ต ${c}</span><span>ว่าง</span></div><div class="empty" style="padding:16px">ยังไม่มีแมตช์กำลังแข่ง</div></div>`;
+    const [id,x]=pick, r=compute(x), g=r.games[r.cur];
+    const ln=(s,e)=>`<div class="ln"><span class="sw ${s.toLowerCase()}"></span><span class="nm">${esc(nm(e))}</span><span class="gs">${r.games.slice(0,r.cur).map(gg=>s==='P'?gg[0]:gg[1]).join(' ')}</span><span class="cur">${s==='P'?g[0]:g[1]}</span></div>`;
+    return `<button class="card bc" data-m="${id}" style="text-align:left;width:100%"><div class="hd"><span>คอร์ต ${c} · #${x.no} ${CATS[x.cat].label}</span><span class="st live">เกม ${r.cur+1}</span></div>${ln('P',state.entries[x.p])}${ln('G',state.entries[x.g])}<div class="ump">กรรมการ: <b>${esc(umpName(x.ump))}</b></div></button>`;
+  };
+  m.innerHTML=`<section class="card big"><div class="t pdot"><b>${t.P.w}</b><span>สีชมพู</span></div><div class="vs">ต่อ</div><div class="t gdot"><b>${t.G.w}</b><span>สีเขียว</span></div></section>
+    <p class="lead" style="text-align:center;margin-top:8px">จบแล้ว ${t.done} จาก ${t.all} แมตช์</p>
+    <div class="bcourts">${courtBox(1)}${courtBox(2)}</div>
+    ${next.length?`<section class="upnext card" style="padding:12px 16px"><h3 style="margin:0 0 6px">แมตช์ถัดไป</h3><ol style="margin:0;padding-left:20px">${next.map(([,x])=>`<li>${x.time} คอร์ต ${x.court} · ${CATS[x.cat].label} · <span class="pdot">${esc(nm(state.entries[x.p]))}</span> พบ <span class="gdot">${esc(nm(state.entries[x.g]))}</span></li>`).join('')}</ol></section>`:''}`;
+  m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>openM(b.dataset.m));
+}
+
+/* ---------- summary ---------- */
+function renderSummary(){
+  const m=$('#main'); const t=totals(); const ms=Object.entries(state.matches).sort((a,b)=>a[1].no-b[1].no);
+  if(!ms.length){ m.innerHTML=`<h2>สรุปผลการแข่งขัน</h2><div class="empty card"><p>ยังไม่มีโปรแกรมการแข่งขัน</p><button class="btn pri" id="gop">ไปที่โปรแกรม</button></div>`; $('#gop').onclick=()=>go('program'); return; }
+  let lead='เสมอกัน', who=null;
+  const cmp=(t.P.w-t.G.w)||(t.P.gw-t.G.gw)||(t.P.pw-t.G.pw);
+  if(cmp>0) who='P'; else if(cmp<0) who='G';
+  const finished=t.done===t.all;
+  if(who) lead=(finished?'สีชนะเลิศ: สี':'นำอยู่: สี')+CLR[who];
+  const reason=t.P.w===t.G.w&&who?(t.P.gw!==t.G.gw?' (ตัดสินด้วยผลต่างเกม)':' (ตัดสินด้วยผลต่างแต้ม)'):'';
+  const byCat=Object.keys(CATS).map(cat=>{ const o={P:0,G:0}; ms.forEach(([,x])=>{ if(x.cat!==cat) return; const r=compute(x); if(r.done) o[r.winner]++; }); return [cat,o]; });
+  const wo=ms.filter(([,x])=>x.wo).length;
+  m.innerHTML=`<h2>สรุปผลการแข่งขัน</h2>
+  <section class="card champ"><div class="disp ${who?who.toLowerCase()+'dot':''}">${lead}${reason}</div><div class="lead" style="margin:4px 0 0">${finished?'แข่งครบทุกแมตช์แล้ว':`จบแล้ว ${t.done} จาก ${t.all} แมตช์`}${wo?` · W.O. ${wo} แมตช์`:''}</div></section>
+  <div class="sumgrid">
+    <section class="card"><table class="kv"><thead><tr><th>คะแนนสี</th><th class="pdot">ชมพู</th><th class="gdot">เขียว</th></tr></thead><tbody>
+      <tr><td>แมตช์ที่ชนะ</td><td>${t.P.w}</td><td>${t.G.w}</td></tr>
+      <tr><td>เกมได้–เสีย</td><td>${t.P.gw}–${t.G.gw}</td><td>${t.G.gw}–${t.P.gw}</td></tr>
+      <tr><td>แต้มได้–เสีย</td><td>${t.P.pw}–${t.G.pw}</td><td>${t.G.pw}–${t.P.pw}</td></tr></tbody></table></section>
+    <section class="card"><table class="kv"><thead><tr><th>แยกประเภท</th><th class="pdot">ชมพู</th><th class="gdot">เขียว</th></tr></thead><tbody>
+      ${byCat.map(([c,o])=>`<tr><td>${CATS[c].label}</td><td>${o.P}</td><td>${o.G}</td></tr>`).join('')}</tbody></table></section>
+  </div>
+  <p class="lead" style="margin-top:8px">กรณีคะแนนสีเท่ากัน ตัดสินด้วยผลต่างเกม แล้วผลต่างแต้ม แมตช์ W.O. นับเป็น 2–0 เกม ไม่นับแต้ม</p>
+  <h3>ผลรายแมตช์</h3>
+  <div class="card tw"><table class="res"><thead><tr><th>#</th><th>ประเภท</th><th>สีชมพู</th><th>สีเขียว</th><th>ผล</th><th>ผู้ชนะ</th><th>กรรมการ</th></tr></thead><tbody>
+    ${ms.map(([,x])=>{ const r=compute(x); return `<tr><td class="n">${x.no}</td><td>${CATS[x.cat].label}</td><td>${esc(nm(state.entries[x.p]))}</td><td>${esc(nm(state.entries[x.g]))}</td><td class="n">${r.done||statusOf(x)==='live'?esc(scoreText(x)):'—'}</td><td>${r.done?`<b class="${r.winner.toLowerCase()}dot">${CLR[r.winner]}</b>`:`<span class="st ${statusOf(x)}">${ST_LABEL[statusOf(x)]}</span>`}</td><td>${esc(x.ump?umpName(x.ump):'—')}</td></tr>`; }).join('')}
+  </tbody></table></div>
+  <div class="row" style="margin-top:14px">${dl?'<button class="btn" id="csv">ดาวน์โหลดผล (CSV)</button>':''}</div>`;
+  if($('#csv')) $('#csv').onclick=async()=>{
+    const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+    const lines=[['แมตช์','ประเภท','รอบ','คอร์ต','เวลา','สีชมพู','สีเขียว','ผล','ผู้ชนะ','กรรมการ'].map(q).join(',')];
+    ms.forEach(([,x])=>{ const r=compute(x); lines.push([x.no,CATS[x.cat].label,x.round,x.court,x.time,nm(state.entries[x.p]),nm(state.entries[x.g]),r.done?scoreText(x):'',r.done?CLR[r.winner]:'',x.ump?umpName(x.ump):''].map(q).join(',')); });
+    lines.push(''); lines.push([q('รวม'),'','','','',q('ชมพู '+t.P.w),q('เขียว '+t.G.w),'',''].join(','));
+    try{ const b=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='badminton-sportsday-results.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }catch(e){ toast('ดาวน์โหลดไม่สำเร็จ'); }
+  };
+}
+
+/* ---------- umpires (admin) ---------- */
+let uEdit=null;
+function renderUmpires(){
+  const m=$('#main'); const ups=Object.entries(state.umpires).sort((a,b)=>a[1].name.localeCompare(b[1].name,'th'));
+  const ms=Object.entries(state.matches).sort((a,b)=>a[1].no-b[1].no);
+  const noUmp=ms.filter(([,x])=>!x.ump||!state.umpires[x.ump]).length;
+  const e=uEdit&&state.umpires[uEdit]?state.umpires[uEdit]:{name:'',color:'P',pin:''};
+  m.innerHTML=`<h2>กรรมการผู้ตัดสิน</h2><p class="lead">เพิ่มรายชื่อกรรมการ แล้วจัดลงแมตช์อัตโนมัติ ระบบสลับสีชมพู–เขียวทีละแมตช์ เกลี่ยจำนวนแมตช์ให้เท่ากัน และไม่ให้คนที่กำลังแข่งในช่วงเวลานั้นเป็นกรรมการ</p>
+  <section class="card uform">
+    <label>ชื่อกรรมการ<input id="un" value="${esc(e.name)}" placeholder="ชื่อ–สกุล"></label>
+    <label>สังกัด<select id="uc"><option value="P" ${e.color==='P'?'selected':''}>สีชมพู</option><option value="G" ${e.color==='G'?'selected':''}>สีเขียว</option><option value="N" ${e.color==='N'?'selected':''}>กลาง</option></select></label>
+    <label>รหัส PIN 4 หลัก<input id="up" value="${esc(e.pin||'')}" inputmode="numeric" maxlength="4" placeholder="ไม่บังคับ"></label>
+    <div class="row"><button class="btn pri" id="usave" ${state.canWrite?'':'disabled'}>${uEdit?'บันทึกการแก้ไข':'เพิ่มกรรมการ'}</button>${uEdit?'<button class="btn" id="ucancel">ยกเลิก</button>':''}</div>
+  </section>
+  ${ups.length?`<section class="card ulist" style="margin-top:12px">${ups.map(([id,u])=>{ const mine=ms.filter(([,x])=>x.ump===id); return `<div class="it"><div><div><span class="cbadge ${u.color}"></span><b>${esc(u.name)}</b> <span class="meta">${u.color==='N'?'กลาง':'สี'+CLR[u.color]}${u.pin?' · มี PIN':''} · ${mine.length} แมตช์</span></div>${mine.length?`<div class="mlist">${mine.map(([,x])=>`#${x.no} ${x.time} ค.${x.court}`).join(' · ')}</div>`:''}</div>
+    <div class="row" style="flex-wrap:nowrap"><button class="btn" data-ue="${id}">แก้ไข</button><button class="btn warn" data-ud="${id}" aria-label="ลบ ${esc(u.name)}">ลบ</button></div></div>`; }).join('')}</section>`:'<div class="empty card" style="margin-top:12px"><p>ยังไม่มีรายชื่อกรรมการ</p></div>'}
+  ${ms.length?`<div class="row" style="margin-top:14px"><button class="btn ${noUmp?'pri':''}" id="uauto" ${state.canWrite&&ups.length?'':'disabled'}>จัดกรรมการอัตโนมัติ (แมตช์ที่ยังไม่แข่ง)</button></div>${noUmp?`<p class="lead" style="margin-top:6px">มี ${noUmp} แมตช์ที่ยังไม่มีกรรมการ</p>`:''}`:'<p class="lead" style="margin-top:12px">สร้างโปรแกรมการแข่งขันแล้วระบบจะจัดกรรมการให้อัตโนมัติ</p>'}
+  <h3>ให้กรรมการกดคะแนนจากมือถือ</h3>
+  <p class="lead" style="margin:0 0 10px">ส่งลิงก์แอปนี้ที่ต่อท้ายด้วย #umpire ให้กรรมการ และลิงก์ที่ต่อท้ายด้วย #live ให้ผู้ชม เปิดแล้วเลือกชื่อตัวเองและใส่ PIN จะเห็นเฉพาะแมตช์ที่ตัวเองรับผิดชอบ</p>
+  <button class="btn" id="tryump">เปิดโหมดกรรมการบนเครื่องนี้</button>`;
+  $('#usave').onclick=()=>{
+    const name=$('#un').value.trim(), color=$('#uc').value, pin=$('#up').value.replace(/\D/g,'').slice(0,4);
+    if(!name){ toast('ใส่ชื่อกรรมการก่อน'); return; }
+    if(pin&&pin.length!==4){ toast('PIN ต้องเป็นตัวเลข 4 หลัก'); return; }
+    const id=uEdit||('u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
+    write('umpires',id,{name,color,pin}); toast(uEdit?'บันทึกแล้ว':'เพิ่ม '+name+' แล้ว'); uEdit=null; renderUmpires();
+  };
+  if($('#ucancel')) $('#ucancel').onclick=()=>{ uEdit=null; renderUmpires(); };
+  m.querySelectorAll('[data-ue]').forEach(b=>b.onclick=()=>{ uEdit=b.dataset.ue; renderUmpires(); window.scrollTo(0,0); });
+  m.querySelectorAll('[data-ud]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.ud, u=state.umpires[id]; const n=ms.filter(([,x])=>x.ump===id&&statusOf(x)==='wait').length;
+    if(!(await ask(`ลบ ${esc(u.name)} ออกจากรายชื่อกรรมการ${n?` แมตช์ที่ยังไม่แข่ง ${n} แมตช์จะไม่มีกรรมการ`:''}`,'ลบ',true))) return;
+    const ops=[['umpires',id,null]]; ms.forEach(([mid,x])=>{ if(x.ump===id&&statusOf(x)==='wait') ops.push(['matches',mid,{...x,ump:null}]); });
+    await batchWrite(ops); renderAll();
+  });
+  if($('#uauto')) $('#uauto').onclick=async()=>{
+    const waiting=ms.filter(([,x])=>statusOf(x)==='wait').map(([id,x])=>({...x,_id:id}));
+    if(!waiting.length){ toast('ไม่มีแมตช์ที่รอแข่ง'); return; }
+    if(!(await ask(`จัดกรรมการใหม่ให้ ${waiting.length} แมตช์ที่ยังไม่แข่ง แมตช์ที่แข่งแล้วไม่เปลี่ยน`,'จัดกรรมการ'))) return;
+    const base={}; ms.forEach(([,x])=>{ if(x.ump&&statusOf(x)!=='wait') base[x.ump]=(base[x.ump]||0)+1; });
+    autoAssign(waiting,base);
+    const ops=waiting.map(x=>{ const id=x._id; const d={...x}; delete d._id; return ['matches',id,d]; });
+    if(await batchWrite(ops)) toast('จัดกรรมการแล้ว'); renderAll();
+  };
+  $('#tryump').onclick=()=>{ umpMode=true; renderAll(); window.scrollTo(0,0); };
+}
+
+/* ---------- umpire mode ---------- */
+let pickId=null;
+function renderUmpireMode(){
+  const m=$('#main');
+  const cfgNote=state.mode==='local'?'<div class="note">เครื่องนี้ยังไม่เชื่อมกับข้อมูลกลาง คะแนนที่กดจะไม่ไปถึงผู้จัด ให้เปิดจากลิงก์แอปที่ผู้จัดส่งให้</div>':(!state.canWrite?'<div class="note">บัญชีนี้ยังไม่มีสิทธิ์บันทึกคะแนน แจ้งผู้จัดให้เพิ่มสิทธิ์แก้ไขให้บัญชีของคุณ</div>':'');
+  const exit=`<button class="btn" id="uexit" style="margin-top:20px">ออกจากโหมดกรรมการ</button>`;
+  if(!me||!state.umpires[me]){
+    const ups=Object.entries(state.umpires).sort((a,b)=>a[1].name.localeCompare(b[1].name,'th'));
+    if(pickId&&state.umpires[pickId]){
+      const u=state.umpires[pickId];
+      m.innerHTML=`<h2>${esc(u.name)}</h2><p class="lead">ใส่ PIN 4 หลักที่ได้รับจากผู้จัด</p>${cfgNote}<input class="pin" id="pinin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><div class="row" style="margin-top:12px"><button class="btn" id="back">ย้อนกลับ</button><button class="btn pri" id="pinok">เข้าสู่ระบบ</button></div>`;
+      $('#back').onclick=()=>{ pickId=null; renderUmpireMode(); };
+      const ok=()=>{ if($('#pinin').value===u.pin){ me=pickId; pickId=null; try{localStorage.setItem(ME_KEY,me);}catch(e){} renderAll(); } else toast('PIN ไม่ถูกต้อง'); };
+      $('#pinok').onclick=ok; $('#pinin').onkeydown=e=>{ if(e.key==='Enter') ok(); }; $('#pinin').focus();
+      return;
+    }
+    m.innerHTML=`<h2>โหมดกรรมการ</h2><p class="lead">เลือกชื่อของคุณเพื่อดูแมตช์ที่ต้องตัดสินและกดให้คะแนน</p>${cfgNote}
+      ${ups.length?`<div class="who-pick">${ups.map(([id,u])=>`<button class="btn" data-pick="${id}"><span class="cbadge ${u.color}"></span>${esc(u.name)}</button>`).join('')}</div>`:`<div class="empty card"><p>${state.ready||state.mode==='local'?'ผู้จัดยังไม่ได้เพิ่มรายชื่อกรรมการ':'กำลังโหลดรายชื่อ…'}</p></div>`}${exit}`;
+    m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const u=state.umpires[b.dataset.pick]; if(u.pin){ pickId=b.dataset.pick; renderUmpireMode(); } else { me=b.dataset.pick; try{localStorage.setItem(ME_KEY,me);}catch(e){} renderAll(); } });
+    $('#uexit').onclick=leaveUmp; return;
+  }
+  const u=state.umpires[me];
+  const mine=Object.entries(state.matches).filter(([,x])=>x.ump===me).sort((a,b)=>a[1].no-b[1].no);
+  const live=mine.filter(([,x])=>statusOf(x)==='live'), wait=mine.filter(([,x])=>statusOf(x)==='wait'), done=mine.filter(([,x])=>statusOf(x)==='done');
+  const sec=(t,l)=>l.length?`<h3>${t}</h3><div class="mylist">${l.map(([id,x])=>`<div><div class="ump" style="margin:0 0 4px"><b>${x.time} น.</b> · คอร์ต ${x.court}</div>${matchCard(id,x)}</div>`).join('')}</div>`:'';
+  m.innerHTML=`<div class="umhead"><div><div class="lead" style="margin:0">กรรมการ</div><div class="nm">${esc(u.name)}</div></div><button class="btn" id="swap">เปลี่ยนผู้ใช้</button></div>${cfgNote}
+    ${mine.length?sec('กำลังแข่ง',live)+sec('แมตช์ถัดไป',wait)+sec('ตัดสินเสร็จแล้ว',done):'<div class="empty card"><p>ยังไม่มีแมตช์ที่คุณรับผิดชอบ</p></div>'}
+    <p class="lead" style="margin-top:14px">แตะการ์ดแมตช์เพื่อเปิดหน้ากดคะแนน คะแนนจะขึ้นจอสดและหน้าผู้จัดทันที</p>${exit}`;
+  m.querySelectorAll('.mc').forEach(b=>b.onclick=()=>openM(b.dataset.m));
+  $('#swap').onclick=()=>{ me=null; try{localStorage.removeItem(ME_KEY);}catch(e){} renderUmpireMode(); };
+  $('#uexit').onclick=leaveUmp;
+}
+function leaveUmp(){ umpMode=false; pickId=null; tab='program'; renderAll(); }
+
+/* ---------- gate & spectator ---------- */
+function renderGate(){
+  const m=$('#main');
+  m.innerHTML=`<h2>เข้าสู่ระบบผู้จัด</h2><p class="lead">ใส่รหัสผู้จัดเพื่อจัดการใบสมัคร โปรแกรม และกรรมการ</p>
+    <input class="pin" id="apin" inputmode="numeric" type="password" autocomplete="off" aria-label="รหัสผู้จัด">
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="aok">เข้าสู่ระบบ</button></div>
+    <h3>ไม่ใช่ผู้จัด</h3><div class="row"><button class="btn" id="g-ump">ฉันเป็นกรรมการ</button><button class="btn" id="g-live">ดูคะแนนสด</button></div>`;
+  const ok=()=>{ if($('#apin').value===String(CFG.adminPin)){ try{ localStorage.setItem(ADMIN_KEY,String(CFG.adminPin)); }catch(e){} renderAll(); } else toast('รหัสไม่ถูกต้อง'); };
+  $('#aok').onclick=ok; $('#apin').onkeydown=e=>{ if(e.key==='Enter') ok(); };
+  $('#g-ump').onclick=()=>{ umpMode=true; renderAll(); };
+  $('#g-live').onclick=()=>{ spectator=true; renderAll(); };
+}
+function renderSpectator(){
+  renderBoard();
+  $('#main').insertAdjacentHTML('beforeend','<div class="row" style="margin-top:20px"><button class="btn" id="sp-out">สำหรับผู้จัด / กรรมการ</button></div>');
+  $('#sp-out').onclick=()=>{ spectator=false; renderAll(); };
+}
+
+/* ---------- render ---------- */
+function renderAll(){
+  renderHeader(); renderNav();
+  const gated=!umpMode&&!spectator&&!adminOk();
+  $('nav.tabs').style.display=(umpMode||spectator||gated)?'none':'';
+  if(umpMode) renderUmpireMode();
+  else if(spectator) renderSpectator();
+  else if(gated) renderGate();
+  else if(tab==='register') renderRegister();
+  else if(tab==='checkin') renderCheckin();
+  else if(tab==='program') renderProgram();
+  else if(tab==='board') renderBoard();
+  else if(tab==='umpires') renderUmpires();
+  else renderSummary();
+  if(openMatch&&!editManual) renderOverlay();
+}
+function refresh(){ // called on data change
+  renderHeader();
+  if(umpMode){ if(!pickId) renderUmpireMode(); }
+  else if(spectator) renderSpectator();
+  else if(!adminOk()) {}
+  else if(tab==='register'){ if(!regDirty){ draft=null; renderRegister(); } }
+  else if(tab==='checkin'){ const f=document.activeElement&&document.activeElement.id==='q'; renderCheckin(); if(f){ const n=$('#q'); n.focus(); n.setSelectionRange(n.value.length,n.value.length);} }
+  else if(tab==='umpires'){ const a=document.activeElement; if(!(a&&a.closest&&a.closest('.uform'))) renderUmpires(); }
+  else { renderNav(); if(tab==='program') renderProgram(); else if(tab==='board') renderBoard(); else renderSummary(); }
+  if(openMatch&&!editManual) renderOverlay();
+}
+
+/* ---------- boot ---------- */
+const h=(location.hash||'').slice(1); if(h==='umpire') umpMode=true; else if(h==='live') spectator=true; else if(TABS.some(([k])=>k===h)) tab=h;
+window.addEventListener('hashchange',()=>{ const k=location.hash.slice(1); if(k==='umpire'){ umpMode=true; spectator=false; renderAll(); } else if(k==='live'){ spectator=true; umpMode=false; renderAll(); } else if(TABS.some(([t])=>t===k)){ umpMode=false; go(k); } });
+window.addEventListener('beforeunload',e=>{ if(regDirty){ e.preventDefault(); e.returnValue=''; } });
+lsLoad(); renderAll();
+
+window.addEventListener('offline',()=>toast('ออฟไลน์อยู่ คะแนนจะส่งขึ้นระบบเมื่อกลับมาออนไลน์'));
+window.addEventListener('online',()=>toast('กลับมาออนไลน์แล้ว'));
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+
+(async()=>{
+  const fc=CFG.firebase;
+  if(!fc||!fc.apiKey||fc.apiKey.indexOf('ใส่')===0||!window.firebase){ if(!window.firebase&&fc&&fc.apiKey) toast('โหลดระบบข้อมูลไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต'); return; }
+  try{
+    firebase.initializeApp(fc);
+    const fdb=firebase.firestore();
+    try{ await fdb.enablePersistence({synchronizeTabs:true}); }catch(e){}
+    await firebase.auth().signInAnonymously();
+    dbRef=fdb.collection('events').doc(CFG.eventId||'sportsday');
+    state.mode='db'; state.entries={}; state.matches={}; state.umpires={};
+    const err=e=>{ if(e&&DENIED(e.code)) toast('ไม่มีสิทธิ์อ่านข้อมูล ตรวจสอบ Firestore rules'); else toast('การเชื่อมต่อข้อมูลขัดข้อง รีโหลดหน้าเพื่อเชื่อมต่อใหม่'); };
+    ['entries','umpires','matches'].forEach(c=>dbRef.collection(c).onSnapshot(sn=>applySnap(c,sn),err));
+    renderAll();
+  }catch(e){ toast('เชื่อมต่อ Firebase ไม่สำเร็จ ตรวจสอบค่าใน config.js'); renderAll(); }
+})();
+})();
+</script>
+</body>
+</html>
