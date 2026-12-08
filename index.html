@@ -271,8 +271,21 @@ const CATS = {
   XD:{label:'คู่ผสม', quota:3, pair:true}
 };
 const CLR = {P:'ชมพู', G:'เขียว'};
-const SLOT_TIMES = ['10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30'];
-const BREAK_AFTER = {'11:30':'12:00–13:00 พักเที่ยง','15:00':'15:30–16:00 สรุปผล มอบรางวัล · แมตช์หลังจากนี้เกินเวลาที่วางแผนไว้'};
+const MINS_KEY='badsportsday-mins';
+let MINS=40; try{ MINS=+localStorage.getItem(MINS_KEY)||40; }catch(e){}
+let SLOT_TIMES=[], BREAK_AFTER={};
+function hm(x){ return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
+function buildSlots(mins){
+  const t=[], b={}; let x=600;
+  while(x+mins<=720){ t.push(hm(x)); x+=mins; }
+  if(t.length) b[t[t.length-1]]='12:00–13:00 พักเที่ยง';
+  x=780; while(x+mins<=930){ t.push(hm(x)); x+=mins; }
+  if(t.length) b[t[t.length-1]]='15:30–16:00 สรุปผล มอบรางวัล · แมตช์หลังจากนี้เกินเวลาที่วางแผนไว้';
+  for(let k=0;k<20;k++){ t.push(hm(x)); x+=mins; }
+  SLOT_TIMES=t; BREAK_AFTER=b; MINS=mins;
+}
+buildSlots(MINS);
+function syncMins(){ const m=Object.values(state.matches).find(x=>x.mins); const v=m?m.mins:(Object.keys(state.matches).length?30:MINS); if(v!==MINS) buildSlots(v); }
 const RESERVE = 9;
 
 const state = {entries:{}, matches:{}, umpires:{}, canWrite:true, mode:'local', ready:false};
@@ -439,7 +452,7 @@ function buildSchedule(){
       if(picked.length===2||!queue.length) break;
     }
     if(!picked.length){ picked.push(queue.shift()); }
-    picked.forEach((m,ci)=>out.push({...m,slot,court:ci+1,time:SLOT_TIMES[Math.min(slot,SLOT_TIMES.length-1)]}));
+    picked.forEach((m,ci)=>out.push({...m,slot,court:ci+1,time:SLOT_TIMES[Math.min(slot,SLOT_TIMES.length-1)],mins:MINS}));
     prev=used; slot++;
   }
   return out.map((m,i)=>({...m,no:i+1,log:'',started:false,wo:null}));
@@ -461,6 +474,7 @@ function renderNav(){
 }
 function go(t){ if(tab==='register'&&regDirty&&t!=='register'){ ask('ยังไม่ได้บันทึกใบสมัคร ต้องการออกจากหน้านี้หรือไม่','ออกโดยไม่บันทึก',true).then(ok=>{ if(ok){ regDirty=false; tab=t; renderAll(); } }); return; } tab=t; renderAll(); window.scrollTo(0,0); }
 function renderHeader(){
+  syncMins();
   const t=totals(); $('#tp').textContent=t.P.w; $('#tg').textContent=t.G.w;
   const s=t.P.w+t.G.w; const pp=s?t.P.w/s*100:50;
   $('#bp').style.width=pp+'%'; $('#bg').style.width=(100-pp)+'%';
@@ -664,11 +678,13 @@ function renderProgram(){
     if(BREAK_AFTER[sl.time]&&filter==='all') html+=`<div class="break">${BREAK_AFTER[sl.time]}</div>`;
   });
   m.innerHTML=`<div class="sharehead"><h2>โปรแกรมการแข่งขัน</h2><button class="btn sharebtn" id="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>แชร์</button></div><p class="lead">${ms.length} แมตช์ · จบแล้ว ${cnt.done} · แตะการ์ดเพื่อนับคะแนนหรือให้ W.O.</p>
+    <div class="row" style="margin:4px 0 8px;gap:8px"><span class="lead" style="margin:0">เวลาต่อแมตช์ (2 ใน 3 เกม)</span><div class="seg" role="group" aria-label="เวลาต่อแมตช์">${[30,35,40,45].map(v=>`<button data-mins="${v}" aria-pressed="${MINS===v}">${v} นาที</button>`).join('')}</div></div>
     <div class="row filters"><div class="seg" role="group" aria-label="กรองสถานะ">${[['all','ทั้งหมด'],['wait','รอแข่ง'],['live','กำลังแข่ง'],['done','จบแล้ว']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="num">${cnt[k]}</span></button>`).join('')}</div></div>
     ${html||'<div class="empty">ไม่มีแมตช์ในสถานะนี้</div>'}
     <div class="row" style="margin-top:20px"><button class="btn pri" id="cross" ${state.canWrite?'':'disabled'}>เพิ่มแมตช์ไขว้ มือ 1–2</button>${genBtn}</div>
     <p class="lead" style="margin-top:8px">แมตช์ไขว้: มือ 1 ชมพูพบมือ 2 เขียว และมือ 2 ชมพูพบมือ 1 เขียว ในทุกประเภทที่มีคู่แข่ง ต่อท้ายโปรแกรมเดิม ผลที่บันทึกแล้วไม่หาย</p>`;
   m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; renderProgram(); });
+  m.querySelectorAll('[data-mins]').forEach(b=>b.onclick=()=>setMins(+b.dataset.mins));
   m.querySelectorAll('.mc').forEach(b=>b.onclick=()=>openM(b.dataset.m));
   $('#gen').onclick=generate;
   $('#cross').onclick=addCross;
@@ -754,6 +770,14 @@ function autoAssign(list, baseLoad, fresh){
   });
   return list;
 }
+async function setMins(v){
+  if(v===MINS) return;
+  if(!state.canWrite){ toast('อุปกรณ์นี้ดูได้อย่างเดียว'); return; }
+  buildSlots(v); try{ localStorage.setItem(MINS_KEY,String(v)); }catch(e){}
+  const ops=Object.entries(state.matches).map(([id,x])=>['matches',id,{...x,time:SLOT_TIMES[Math.min(x.slot,SLOT_TIMES.length-1)],mins:v}]);
+  if(ops.length&&await batchWrite(ops)){ const last=Object.values(state.matches).reduce((a,b)=>a.slot>b.slot?a:b); toast('ปรับเป็นแมตช์ละ '+v+' นาที แมตช์สุดท้ายเริ่ม '+last.time+' น.'); }
+  renderAll();
+}
 function crossPlan(){
   const have=new Set(Object.values(state.matches).map(x=>x.p+'|'+x.g));
   const out=[];
@@ -787,7 +811,7 @@ async function addCross(){
       if(pick!==null) break;
     }
     const used=(slotOf[pick]||[]).map(x=>x.court);
-    const x={...m,slot:pick,court:used.includes(1)?2:1,time:SLOT_TIMES[Math.min(pick,SLOT_TIMES.length-1)],no:++no,log:'',started:false,wo:null,ump:null};
+    const x={...m,slot:pick,court:used.includes(1)?2:1,time:SLOT_TIMES[Math.min(pick,SLOT_TIMES.length-1)],mins:MINS,no:++no,log:'',started:false,wo:null,ump:null};
     (slotOf[pick]=slotOf[pick]||[]).push(x); created.push(x);
   });
   autoAssign(created,(()=>{ const b={}; ms.forEach(x=>{ if(x.ump) b[x.ump]=(b[x.ump]||0)+1; }); return b; })());
