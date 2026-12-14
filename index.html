@@ -292,6 +292,7 @@ const RESERVE = 9;
 
 const state = {entries:{}, matches:{}, umpires:{}, canWrite:true, mode:'local', ready:false};
 let tab = 'program', regColor = 'P', regDirty = false, filter = 'all', openMatch = null, editManual = false, query = '';
+let localBackup=null;
 let dbRef = null, dl = true;
 const CFG = window.APP_CONFIG || {};
 const ADMIN_KEY='badsportsday-admin';
@@ -1300,6 +1301,15 @@ function renderSpectator(){
 }
 
 /* ---------- render ---------- */
+function migBanner(){
+  if(!localBackup||state.mode!=='db'||!state.ready||umpMode||spectator||!adminOk()||!state.canWrite) return;
+  if(Object.keys(state.entries).length||Object.keys(state.matches).length) return;
+  const n=Object.keys(localBackup.matches||{}).length, e=Object.keys(localBackup.entries||{}).length;
+  $('#main').insertAdjacentHTML('afterbegin',`<section class="card" style="padding:14px;margin-bottom:14px;border-color:var(--warn)"><b>พบข้อมูลที่บันทึกไว้ในเครื่องนี้</b><p class="lead" style="margin:4px 0 10px">ใบสมัคร ${e} รายการ · โปรแกรม ${n} แมตช์ ที่สร้างไว้ตอนยังเชื่อมฐานข้อมูลไม่ได้ อัปโหลดขึ้นระบบกลางเพื่อให้กรรมการและทุกเครื่องเห็น</p><div class="row"><button class="btn pri" id="migup">อัปโหลดขึ้นระบบกลาง</button><button class="btn" id="migno">ไม่ใช้ข้อมูลนี้</button></div></section>`);
+  $('#migup').onclick=async()=>{ const ops=[]; ['entries','matches','umpires'].forEach(c=>Object.entries(localBackup[c]||{}).forEach(([id,v])=>{ if(c!=='umpires'&&v&&!CATS[v.cat]) return; ops.push([c,id,v]); }));
+    if(await batchWrite(ops)){ localBackup=null; toast('อัปโหลดแล้ว '+ops.length+' รายการ'); } renderAll(); };
+  $('#migno').onclick=async()=>{ if(!(await ask('ไม่ใช้ข้อมูลที่บันทึกไว้ในเครื่องนี้ (ข้อมูลยังอยู่ในเครื่อง แต่จะไม่ถามอีกในครั้งนี้)','ไม่ใช้'))) return; localBackup=null; renderAll(); };
+}
 function renderAll(){
   renderHeader(); renderNav();
   const gated=!umpMode&&!spectator&&!adminOk();
@@ -1313,6 +1323,7 @@ function renderAll(){
   else if(tab==='board') renderBoard();
   else if(tab==='umpires') renderUmpires();
   else renderSummary();
+  migBanner();
   if(openMatch&&!editManual) renderOverlay();
 }
 function refresh(){ // called on data change
@@ -1346,6 +1357,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.s
     try{ await fdb.enablePersistence({synchronizeTabs:true}); }catch(e){}
     await firebase.auth().signInAnonymously();
     dbRef=fdb.collection('events').doc(CFG.eventId||'sportsday');
+    try{ const d=JSON.parse(localStorage.getItem(LS)||'{}'); const n=['entries','matches','umpires'].reduce((a,c)=>a+Object.keys(d[c]||{}).length,0); if(n) localBackup=d; }catch(e){}
     state.mode='db'; state.entries={}; state.matches={}; state.umpires={};
     const err=e=>{ if(e&&DENIED(e.code)) toast('ไม่มีสิทธิ์อ่านข้อมูล ตรวจสอบ Firestore rules'); else toast('การเชื่อมต่อข้อมูลขัดข้อง รีโหลดหน้าเพื่อเชื่อมต่อใหม่'); };
     ['entries','umpires','matches'].forEach(c=>dbRef.collection(c).onSnapshot(sn=>applySnap(c,sn),err));
