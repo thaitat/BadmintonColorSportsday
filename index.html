@@ -357,6 +357,7 @@ function scoreText(m){
 function totals(){
   const t={P:{w:0,gw:0,pw:0},G:{w:0,gw:0,pw:0},done:0,all:0};
   Object.values(state.matches).forEach(m=>{
+    if(m.noScore) return;
     t.all++;
     const r=compute(m); if(!r.done) return; t.done++;
     t[r.winner].w++;
@@ -486,7 +487,7 @@ function renderHeader(){
 function regDraft(){
   const d={};
   Object.keys(CATS).forEach(cat=>{
-    const rows=[]; const mine=Object.entries(state.entries).filter(([,e])=>e.color===regColor&&e.cat===cat);
+    const rows=[]; const mine=Object.entries(state.entries).filter(([,e])=>e.color===regColor&&e.cat===cat&&!e.special);
     const q=Math.max(CATS[cat].quota,...mine.filter(([,e])=>e.rank<RESERVE).map(([,e])=>e.rank));
     const blank=()=>CATS[cat].pair?['','']:[''];
     for(let r=1;r<=q;r++){ const id=`${regColor}-${cat}-${r}`; const e=state.entries[id]; rows.push({id,rank:r,names:e?[...e.names]:blank(),dept:e?.dept||''}); }
@@ -510,7 +511,7 @@ function renderRegister(){
     <div class="row" style="margin-top:8px"><button class="btn pri" id="impgo" ${state.canWrite?'':'disabled'}>นำเข้าและจับคู่แบบสุ่ม</button></div>
   </section>
   <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="เลือกสี"><button class="cp" aria-pressed="${regColor==='P'}" data-c="P">สีชมพู</button><button class="cg" aria-pressed="${regColor==='G'}" data-c="G">สีเขียว</button></div></div>
-  ${Object.keys(CATS).map(cat=>{ const c=CATS[cat]; return `<section class="card regsec"><h3>${c.label} <span class="tag">${draft[cat].filter(r=>r.rank<RESERVE&&r.names.some(Boolean)).length}${c.pair?' คู่':' คน'}</span></h3>
+  ${Object.keys(CATS).map(cat=>{ const c=CATS[cat]; return `<section class="card regsec"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${c.label} <span class="tag">${draft[cat].filter(r=>r.rank<RESERVE&&r.names.some(Boolean)).length}${c.pair?' คู่':' คน'}</span><button class="btn" data-addrow="${cat}" style="margin-left:auto;min-height:38px;padding:6px 12px">+ เพิ่มอีก 1 มือ</button></h3>
     <table class="regtable"><tbody>${draft[cat].map((r,i)=>`<tr><td class="rk">${r.rank===RESERVE?'สำรอง':'มือ '+r.rank}</td>
       <td><input data-cat="${cat}" data-i="${i}" data-k="n0" value="${esc(r.names[0]||'')}" placeholder="${c.pair?'ผู้เล่นคนที่ 1':'ชื่อ–สกุล'}" aria-label="${c.label} ${r.rank===RESERVE?'สำรอง':'มือ '+r.rank}"></td>
       ${c.pair?`<td><input data-cat="${cat}" data-i="${i}" data-k="n1" value="${esc(r.names[1]||'')}" placeholder="ผู้เล่นคนที่ 2" aria-label="คู่ที่ ${r.rank} คนที่ 2"></td>`:''}
@@ -526,6 +527,9 @@ function renderRegister(){
     if(k==='dept') r.dept=inp.value; else r.names[+k.slice(1)]=inp.value; regDirty=true;
   });
   $('#savereg').onclick=saveRegister;
+  m.querySelectorAll('[data-addrow]').forEach(b=>b.onclick=()=>{ const cat=b.dataset.addrow; const rows=draft[cat]; const n=rows.filter(r=>r.rank<RESERVE).length+1;
+    rows.splice(n-1,0,{id:`${regColor}-${cat}-${n}`,rank:n,names:CATS[cat].pair?['','']:[''],dept:''}); renderRegister();
+    const i=m.querySelector(`input[data-cat="${cat}"][data-i="${n-1}"]`); if(i) i.focus(); toast('เพิ่มช่องมือ '+n+' แล้ว กรอกชื่อแล้วกดบันทึก'); });
   $('#impfile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ $('#imptext').value=String(rd.result||''); toast('อ่านไฟล์แล้ว กดนำเข้าเพื่อจับคู่'); }; rd.readAsText(f,'utf-8'); };
   $('#impgo').onclick=()=>importSheet($('#imptext').value);
 }
@@ -618,6 +622,19 @@ async function saveRegister(){
   const ok=await batchWrite(ops);
   if(ok){ regDirty=false; draft=null; toast('บันทึกใบสมัครสี'+CLR[regColor]+'แล้ว'); }
   renderAll();
+  if(ok&&Object.keys(state.matches).length) await offerNewPairs();
+}
+async function offerNewPairs(){
+  const have=new Set(Object.values(state.matches).filter(x=>!x.special).map(x=>x.p+'|'+x.g));
+  const add=[];
+  Object.keys(CATS).forEach(cat=>{ const P=ranked('P',cat), G=ranked('G',cat); for(let i=0;i<Math.min(P.length,G.length);i++) if(!have.has(P[i]+'|'+G[i])) add.push({cat,round:1,p:P[i],g:G[i]}); });
+  if(!add.length) return;
+  const list=add.map(x=>CATS[x.cat].label+': '+nm(state.entries[x.p])+' พบ '+nm(state.entries[x.g])).map(esc).join('<br>');
+  if(!(await ask('มีคู่ที่ยังไม่อยู่ในโปรแกรม '+add.length+' แมตช์ เพิ่มต่อท้ายโปรแกรมเลยหรือไม่ (ผลเดิมไม่หาย)<br><br>'+list,'เพิ่มแมตช์'))) return;
+  const created=placeNew(add);
+  autoAssign(created,(()=>{ const b={}; Object.values(state.matches).forEach(m=>{ if(m.ump) b[m.ump]=(b[m.ump]||0)+1; }); return b; })());
+  if(await batchWrite(created.map(x=>['matches','m'+String(x.no).padStart(2,'0'),x]))) toast('เพิ่ม '+created.length+' แมตช์แล้ว');
+  renderAll();
 }
 
 /* ---------- check-in ---------- */
@@ -632,7 +649,7 @@ function renderCheckin(){
       .filter(([,e])=>!q||e.names.some(n=>n.toLowerCase().includes(q)));
     let ct=0,ci=0; all.filter(([,e])=>e.color===c).forEach(([,e])=>e.names.forEach((n,i)=>{ if(n){ct++; if(e.checked&&e.checked[i]) ci++;} }));
     return `<section class="card"><div class="cihead"><h3 class="${c==='P'?'pdot':'gdot'}">สี${CLR[c]}</h3><span class="num">${ci}/${ct}</span></div>
-      ${list.map(([id,e])=>`<div class="cientry"><div class="meta">${CATS[e.cat].label} · ${e.rank===RESERVE?'สำรอง':'มือ '+e.rank}${e.dept?' · '+esc(e.dept):''}</div>
+      ${list.map(([id,e])=>`<div class="cientry"><div class="meta">${CATS[e.cat].label} · ${e.special?'คู่พิเศษ':(e.rank===RESERVE?'สำรอง':'มือ '+e.rank)}${e.dept?' · '+esc(e.dept):''}</div>
         ${e.names.map((n,i)=>n?`<button class="chip" data-id="${id}" data-i="${i}" aria-pressed="${!!(e.checked&&e.checked[i])}"><span class="box"></span>${esc(n)}</button>`:'').join('')}</div>`).join('')||'<div class="cientry meta">ไม่พบรายชื่อ</div>'}</section>`;
   };
   m.innerHTML=`<h2>เช็คอินนักกีฬา</h2><p class="lead">แตะชื่อเมื่อนักกีฬามารายงานตัว มาแล้ว <b class="num">${inn}</b> จาก <b class="num">${tot}</b> คน</p>
@@ -654,7 +671,7 @@ function matchCard(id,m){
   const miss=st==='wait'&&(!checkedIn(m.p)||!checkedIn(m.g));
   const gs=side=>r.games.filter(g=>g[0]||g[1]).map(g=>side==='P'?g[0]:g[1]).join(' ');
   return `<button class="mc ${st}" data-m="${id}">
-    <div class="top"><span>#${m.no} · ${CATS[m.cat].label}${m.round===2?' · ไขว้':''} · คอร์ต ${m.court}</span><span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></div>
+    <div class="top"><span>#${m.no} · ${esc(mLabel(m))} · คอร์ต ${m.court}</span><span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></div>
     <div class="ln ${r.winner==='P'?'win':''}"><span class="sw p"></span><span class="nm">${esc(nm(P))}</span><span class="sc">${r.wo?(r.winner==='P'?'ชนะ':'ไม่มา'):gs('P')}</span></div>
     <div class="ln ${r.winner==='G'?'win':''}"><span class="sw g"></span><span class="nm">${esc(nm(G))}</span><span class="sc">${r.wo?(r.winner==='G'?'ชนะ':'ไม่มา'):gs('G')}</span></div>
     <div class="ump">กรรมการ: <b>${esc(umpName(m.ump))}</b></div>
@@ -682,29 +699,105 @@ function renderProgram(){
     <div class="row" style="margin:4px 0 8px;gap:8px"><span class="lead" style="margin:0">เวลาต่อแมตช์ (2 ใน 3 เกม)</span><div class="seg" role="group" aria-label="เวลาต่อแมตช์">${[30,35,40,45].map(v=>`<button data-mins="${v}" aria-pressed="${MINS===v}">${v} นาที</button>`).join('')}</div></div>
     <div class="row filters"><div class="seg" role="group" aria-label="กรองสถานะ">${[['all','ทั้งหมด'],['wait','รอแข่ง'],['live','กำลังแข่ง'],['done','จบแล้ว']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} <span class="num">${cnt[k]}</span></button>`).join('')}</div></div>
     ${html||'<div class="empty">ไม่มีแมตช์ในสถานะนี้</div>'}
-    <div class="row" style="margin-top:20px"><button class="btn pri" id="cross" ${state.canWrite?'':'disabled'}>เพิ่มแมตช์ไขว้ มือ 1–2</button>${genBtn}</div>
+    <div class="row" style="margin-top:20px"><button class="btn pri" id="special" ${state.canWrite?'':'disabled'}>เพิ่มคู่พิเศษ</button><button class="btn" id="cross" ${state.canWrite?'':'disabled'}>เพิ่มแมตช์ไขว้ มือ 1–2</button>${genBtn}</div>
     <p class="lead" style="margin-top:8px">แมตช์ไขว้: มือ 1 ชมพูพบมือ 2 เขียว และมือ 2 ชมพูพบมือ 1 เขียว ในทุกประเภทที่มีคู่แข่ง ต่อท้ายโปรแกรมเดิม ผลที่บันทึกแล้วไม่หาย</p>`;
   m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; renderProgram(); });
   m.querySelectorAll('[data-mins]').forEach(b=>b.onclick=()=>setMins(+b.dataset.mins));
   m.querySelectorAll('.mc').forEach(b=>b.onclick=()=>openM(b.dataset.m));
   $('#gen').onclick=generate;
   $('#cross').onclick=addCross;
+  $('#special').onclick=openSpecial;
   $('#share').onclick=openShare;
 }
 
 /* ---------- share ---------- */
 const baseUrl=()=>location.origin+location.pathname;
 function programText(){
-  const ms=Object.values(state.matches).sort((a,b)=>a.no-b.no); const t=totals();
-  const lines=['🏸 โปรแกรมแบดมินตันกีฬาสี 15 ธ.ค. 2569 เวลา 10:00–16:00 โรงยิมเขื่อนรัชชประภา', `คะแนนสี ชมพู ${t.P.w} : ${t.G.w} เขียว (จบแล้ว ${t.done}/${t.all})`, ''];
+  const ms=Object.values(state.matches).sort((a,b)=>a.slot-b.slot||a.court-b.court); const t=totals();
+  const L=['🏸 โปรแกรมแข่งขันแบดมินตัน กีฬาสี','📅 15 ธ.ค. 2569  ⏰ 10:00–16:00 น.','📍 โรงยิมเขื่อนรัชชประภา','',`🩷 ชมพู  ${t.P.w} : ${t.G.w}  เขียว 💚`,`(จบแล้ว ${t.done}/${t.all} แมตช์)`,'━━━━━━━━━━━━'];
   let last='';
   ms.forEach(x=>{
-    if(x.time!==last){ lines.push('⏰ '+x.time); last=x.time; }
-    const st=statusOf(x); const res=st==='done'?' ✅ '+(x.wo?'W.O. ':'')+scoreText(x).replace(/^ชนะ W\.O\. /,''):(st==='live'?' 🔴 กำลังแข่ง':'');
-    lines.push(`#${x.no} ค.${x.court} ${CATS[x.cat].label}: ${nm(state.entries[x.p])} (ชมพู) พบ ${nm(state.entries[x.g])} (เขียว)${res}`);
+    if(x.time!==last){ if(last&&BREAK_AFTER[last]&&/พักเที่ยง/.test(BREAK_AFTER[last])) L.push('','🍱 12:00–13:00 พักเที่ยง'); L.push('',`⏰ ${x.time} น.`); last=x.time; }
+    const st=statusOf(x), r=compute(x);
+    L.push(`▪️ คอร์ต ${x.court} · ${mLabel(x)} (#${x.no})`);
+    L.push(`   🩷 ${nm(state.entries[x.p])}`);
+    L.push(`   💚 ${nm(state.entries[x.g])}`);
+    if(st==='done') L.push(`   ✅ สี${CLR[r.winner]}ชนะ ${r.wo?'W.O.':scoreText(x)}`);
+    else if(st==='live') L.push(`   🔴 กำลังแข่ง ${scoreText(x)}`);
   });
-  lines.push('', 'ดูคะแนนสด: '+baseUrl()+'#live');
-  return lines.join('\n');
+  L.push('','━━━━━━━━━━━━','📺 ดูคะแนนสด: '+baseUrl()+'#live');
+  return L.join('\n');
+}
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function fit(c,txt,max){ txt=String(txt); if(c.measureText(txt).width<=max) return txt; while(txt.length>1&&c.measureText(txt+'…').width>max) txt=txt.slice(0,-1); return txt+'…'; }
+async function programImage(){
+  try{ await Promise.all(['700 52px "Chakra Petch"','600 30px Anuphan','500 24px Anuphan'].map(f=>document.fonts.load(f))); }catch(e){}
+  const ms=Object.values(state.matches).sort((a,b)=>a.slot-b.slot||a.court-b.court); const t=totals();
+  const slots=[...new Set(ms.map(x=>x.slot))].sort((a,b)=>a-b);
+  const W=1080, HEAD=340, ROW=196, GAP=24, BRK=70, FOOT=120, TH='Anuphan, "Noto Sans Thai", sans-serif', NUM='"Chakra Petch", Anuphan, sans-serif';
+  const lunchAt=lunchIdx(); let H=HEAD+40+FOOT;
+  slots.forEach((sl,i)=>{ H+=ROW+GAP; if(i<slots.length-1&&sl<=lunchAt&&slots[i+1]>lunchAt) H+=BRK; });
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  c.fillStyle='#F2F3F6'; c.fillRect(0,0,W,H);
+  c.fillStyle='#C2185B'; c.fillRect(0,0,W/2,HEAD); c.fillStyle='#12876A'; c.fillRect(W/2,0,W/2,HEAD);
+  c.fillStyle='rgba(255,255,255,.10)'; for(let k=0;k<14;k++){ c.beginPath(); c.moveTo(W/2,HEAD+40); c.lineTo(k*90-40,-10); c.lineTo(k*90-10,-10); c.closePath(); c.fill(); }
+  c.textAlign='center'; c.fillStyle='#fff';
+  c.font=`700 52px ${TH}`; c.fillText('โปรแกรมแข่งขันแบดมินตัน กีฬาสี',W/2,84);
+  c.font=`500 28px ${TH}`; c.fillText('15 ธ.ค. 2569 · 10:00–16:00 น. · โรงยิมเขื่อนรัชชประภา',W/2,132);
+  rr(c,W/2-300,156,600,156,28); c.fillStyle='rgba(0,0,0,.22)'; c.fill();
+  c.fillStyle='#fff'; c.font=`700 96px ${NUM}`; c.textAlign='right'; c.fillText(String(t.P.w),W/2-40,265); c.textAlign='left'; c.fillText(String(t.G.w),W/2+40,265);
+  c.textAlign='center'; c.font=`700 60px ${NUM}`; c.fillText(':',W/2,255);
+  c.font=`600 30px ${TH}`; c.textAlign='left'; c.fillText('ชมพู',W/2-280,245); c.textAlign='right'; c.fillText('เขียว',W/2+280,245);
+  c.textAlign='center'; c.font=`500 22px ${TH}`; c.fillStyle='rgba(255,255,255,.9)'; c.fillText(`คะแนนสี · จบแล้ว ${t.done}/${t.all} แมตช์`,W/2,300);
+  let y=HEAD+40; const X0=40, TW=118, CW=(W-X0*2-TW-GAP)/2;
+  const ST={wait:['รอแข่ง','#6B7280'],live:['กำลังแข่ง','#D92D20'],done:['จบแล้ว','#12876A']};
+  slots.forEach((sl,i)=>{
+    const list=ms.filter(x=>x.slot===sl);
+    c.textAlign='left'; c.fillStyle='#15171C'; c.font=`700 40px ${NUM}`; c.fillText(list[0].time,X0,y+56);
+    c.font=`500 20px ${TH}`; c.fillStyle='#6B7280'; c.fillText('น.',X0,y+86);
+    list.forEach(x=>{
+      const cx=X0+TW+(x.court-1)*(CW+GAP), st=statusOf(x), r=compute(x);
+      rr(c,cx,y,CW,ROW,22); c.fillStyle='#fff'; c.fill(); c.lineWidth=st==='live'?4:2; c.strokeStyle=st==='live'?'#D92D20':'#E2E5EA'; c.stroke();
+      c.font=`500 21px ${TH}`; c.fillStyle='#6B7280'; c.textAlign='left'; c.fillText(fit(c,`คอร์ต ${x.court} · ${mLabel(x)}`,CW-170),cx+22,y+38);
+      c.textAlign='right'; c.fillStyle=ST[st][1]; c.font=`600 21px ${TH}`; c.fillText(r.wo?'W.O.':ST[st][0],cx+CW-22,y+38);
+      [['P',x.p,'#C2185B',0],['G',x.g,'#12876A',1]].forEach(([side,id,col,k])=>{
+        const yy=y+70+k*58, win=r.winner===side;
+        c.fillStyle=col; rr(c,cx+22,yy,10,44,4); c.fill();
+        const sc=r.wo?(win?'ชนะ':'ไม่มา'):r.games.filter(g=>g[0]||g[1]).map(g=>g[side==='P'?0:1]).join('  ');
+        c.font=`700 26px ${NUM}`; c.textAlign='right'; c.fillStyle=win?'#15171C':'#6B7280'; c.fillText(sc,cx+CW-22,yy+32);
+        const sw=sc?c.measureText(sc).width+18:0;
+        c.textAlign='left'; c.fillStyle=r.done&&!win?'#6B7280':'#15171C';
+        const nmTxt=nm(state.entries[id]); let fs=27; do{ c.font=`${win?700:500} ${fs}px ${TH}`; if(c.measureText(nmTxt).width<=CW-70-sw) break; fs--; }while(fs>20);
+        c.fillText(fit(c,nmTxt,CW-70-sw),cx+46,yy+32);
+      });
+    });
+    y+=ROW+GAP;
+    if(i<slots.length-1&&sl<=lunchAt&&slots[i+1]>lunchAt){
+      c.strokeStyle='#C9CDD4'; c.setLineDash([10,8]); c.lineWidth=2; c.beginPath(); c.moveTo(X0,y+22); c.lineTo(W-X0,y+22); c.stroke(); c.setLineDash([]);
+      c.fillStyle='#F2F3F6'; c.fillRect(W/2-170,y+4,340,36); c.fillStyle='#6B7280'; c.font=`600 24px ${TH}`; c.textAlign='center'; c.fillText('12:00–13:00 พักเที่ยง',W/2,y+32);
+      y+=BRK;
+    }
+  });
+  c.fillStyle='#15171C'; c.fillRect(0,H-FOOT+20,W,FOOT); c.fillStyle='#fff'; c.textAlign='center';
+  c.font=`600 26px ${TH}`; c.fillText('ดูคะแนนสด',W/2,H-FOOT+62); c.font=`500 22px ${TH}`; c.fillStyle='#C9CDD4'; c.fillText(fit(c,baseUrl()+'#live',W-80),W/2,H-FOOT+98);
+  return await new Promise(res=>cv.toBlob(res,'image/png'));
+}
+async function shareImage(){
+  if(!Object.keys(state.matches).length){ toast('ยังไม่มีโปรแกรมการแข่งขัน'); return; }
+  toast('กำลังสร้างรูปโปรแกรม…');
+  const blob=await programImage(); if(!blob){ toast('สร้างรูปไม่สำเร็จ'); return; }
+  const url=URL.createObjectURL(blob), file=new File([blob],'โปรแกรมแบดกีฬาสี.png',{type:'image/png'});
+  const canFile=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const r=$('#modalroot');
+  r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="รูปโปรแกรม" style="max-height:92vh;display:flex;flex-direction:column;gap:12px">
+    <p style="margin:0"><b>รูปโปรแกรมการแข่งขัน</b></p>
+    <div style="overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;flex:1"><img src="${url}" alt="รูปโปรแกรมการแข่งขัน" style="width:100%;display:block"></div>
+    <div class="shlist">${canFile?'<button class="btn line" id="im-share">แชร์รูป (เลือก LINE)<small>เลือกแอป LINE แล้วเลือกแชทหรือกลุ่ม</small></button>':''}
+    <a class="btn" id="im-save" href="${url}" download="โปรแกรมแบดกีฬาสี.png" style="text-decoration:none;color:inherit;display:flex;align-items:center">บันทึกรูปลงเครื่อง</a>
+    <button class="btn" id="im-close">ปิด</button></div></div></div>`;
+  const close=()=>{ r.innerHTML=''; setTimeout(()=>URL.revokeObjectURL(url),60000); };
+  $('#im-close').onclick=close;
+  if($('#im-share')) $('#im-share').onclick=async()=>{ try{ await navigator.share({files:[file],title:'โปรแกรมแบดมินตันกีฬาสี',text:'ดูคะแนนสด: '+baseUrl()+'#live'}); }catch(e){} };
 }
 const lineShare=text=>window.open('https://line.me/R/share?text='+encodeURIComponent(text),'_blank','noopener');
 async function copyText(text,msg){
@@ -715,7 +808,8 @@ function openShare(){
   const live=baseUrl()+'#live', ump=baseUrl()+'#umpire';
   const r=$('#modalroot');
   r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="แชร์โปรแกรม"><p><b>แชร์โปรแกรมการแข่งขัน</b></p><div class="shlist">
-    <button class="btn line" data-s="line-prog">ส่งโปรแกรมทาง LINE<small>ตารางทุกแมตช์ พร้อมผลล่าสุดและลิงก์คะแนนสด</small></button>
+    <button class="btn line" data-s="img">ส่งเป็นรูปภาพ (แบบในแอป)<small>รูปตารางสีชมพู–เขียว พร้อมผลล่าสุด ส่งเข้า LINE ได้</small></button>
+    <button class="btn line" data-s="line-prog">ส่งโปรแกรมเป็นข้อความทาง LINE<small>ตารางทุกแมตช์ พร้อมผลล่าสุดและลิงก์คะแนนสด</small></button>
     <button class="btn line" data-s="line-live">ส่งลิงก์คะแนนสดทาง LINE<small>สำหรับผู้ชมและนักกีฬา ดูได้อย่างเดียว</small></button>
     <button class="btn line" data-s="line-ump">ส่งลิงก์กรรมการทาง LINE<small>กรรมการเลือกชื่อ ใส่ PIN แล้วกดคะแนนได้</small></button>
     ${navigator.share?'<button class="btn" data-s="native">แชร์ผ่านแอปอื่น</button>':''}
@@ -725,7 +819,8 @@ function openShare(){
   r.querySelector('.mask').onclick=e=>{ if(e.target.classList.contains('mask')) r.innerHTML=''; };
   r.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
     const k=b.dataset.s; r.innerHTML='';
-    if(k==='line-prog') lineShare(programText());
+    if(k==='img') shareImage();
+    else if(k==='line-prog') lineShare(programText());
     else if(k==='line-live') lineShare('🏸 ดูคะแนนสดแบดมินตันกีฬาสี ชมพู–เขียว\n'+live);
     else if(k==='line-ump') lineShare('🏸 ลิงก์สำหรับกรรมการ เปิดแล้วเลือกชื่อและใส่ PIN ของตัวเอง\n'+ump);
     else if(k==='native'){ try{ await navigator.share({title:'โปรแกรมแบดมินตันกีฬาสี',text:programText()}); }catch(e){} }
@@ -737,7 +832,8 @@ async function generate(){
   const existing=Object.keys(state.matches);
   if(existing.length){
     const played=Object.values(state.matches).some(x=>statusOf(x)!=='wait');
-    if(!(await ask(played?'มีผลการแข่งขันบันทึกไว้แล้ว การจัดคู่ใหม่จะลบผลทั้งหมด ยืนยันหรือไม่':'จัดคู่ใหม่จากข้อมูลใบสมัครล่าสุด โปรแกรมเดิมจะถูกแทนที่','จัดคู่ใหม่',played))) return;
+    const sp=Object.values(state.matches).some(x=>x.special||x.round===2)?' แมตช์ไขว้และคู่พิเศษจะถูกลบด้วย':'';
+    if(!(await ask((played?'มีผลการแข่งขันบันทึกไว้แล้ว การจัดคู่ใหม่จะลบผลทั้งหมด ยืนยันหรือไม่':'จัดคู่ใหม่จากข้อมูลใบสมัครล่าสุด โปรแกรมเดิมจะถูกแทนที่')+sp,'จัดคู่ใหม่',played))) return;
   }
   const list=autoAssign(buildSchedule(),null,true);
   if(!list.length){ toast('ยังจัดคู่ไม่ได้ ต้องมีรายชื่อทั้งสองสีในประเภทเดียวกัน'); return; }
@@ -797,6 +893,63 @@ async function moveMatch(id,slot,court){
   if(other){ const [oid,o]=other; ops.push(['matches',oid,{...o,slot:m.slot,court:m.court,time:m.time}]); }
   if(await batchWrite(ops)) toast(other?'สลับเวลากับแมตช์ #'+other[1].no+' แล้ว':'ย้ายไป '+time+' น. คอร์ต '+court+' แล้ว');
   refresh();
+}
+function mLabel(x){ return CATS[x.cat].label+(x.round===2?' · ไขว้':'')+(x.special?' · คู่พิเศษ':'')+(x.special&&x.noScore?' (ไม่นับคะแนน)':''); }
+function placeNew(add){
+  const ms=Object.values(state.matches);
+  const waiting=ms.filter(x=>statusOf(x)==='wait').map(x=>x.slot);
+  const startSlot=waiting.length?Math.min(...waiting):(ms.length?Math.max(...ms.map(x=>x.slot))+1:0);
+  const slotOf={}; ms.forEach(x=>{ (slotOf[x.slot]=slotOf[x.slot]||[]).push(x); });
+  const pplAt=s=>new Set((slotOf[s]||[]).flatMap(x=>people(x)));
+  let no=ms.length?Math.max(...ms.map(x=>x.no)):0;
+  return add.map(m=>{
+    const mine=people(m); let pick=null;
+    for(const strict of [true,false]){
+      for(let s=startSlot;s<startSlot+40;s++){
+        if((slotOf[s]||[]).length>=2) continue;
+        if(mine.some(x=>pplAt(s).has(x))) continue;
+        if(strict&&(mine.some(x=>pplAt(s-1).has(x))||mine.some(x=>pplAt(s+1).has(x)))) continue;
+        pick=s; break;
+      }
+      if(pick!==null) break;
+    }
+    const used=(slotOf[pick]||[]).map(x=>x.court);
+    const x={...m,slot:pick,court:used.includes(1)?2:1,time:SLOT_TIMES[Math.min(pick,SLOT_TIMES.length-1)],mins:MINS,no:++no,log:'',started:false,wo:null,ump:null};
+    (slotOf[pick]=slotOf[pick]||[]).push(x); return x;
+  });
+}
+function openSpecial(){
+  const names=[...new Set(Object.values(state.entries).flatMap(e=>e.names||[]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
+  const r=$('#modalroot');
+  const inp=(id,ph)=>`<input id="${id}" list="sp-names" placeholder="${ph}" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;font:inherit">`;
+  r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="เพิ่มคู่พิเศษ" style="max-height:90vh;overflow:auto">
+    <p><b>เพิ่มคู่พิเศษ</b><br><span class="lead" style="margin:0">สำหรับผู้สมัครหน้างาน พิมพ์ชื่อใหม่หรือเลือกจากรายชื่อเดิม</span></p>
+    <datalist id="sp-names">${names.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
+    <label style="display:block;font-size:.85rem;color:var(--ink2);margin-bottom:10px">ประเภท<br><select id="sp-cat" class="ovsel" style="width:100%;margin-top:4px">${Object.keys(CATS).map(k=>`<option value="${k}">${CATS[k].label}</option>`).join('')}</select></label>
+    <div style="display:grid;gap:8px;margin-bottom:10px"><b class="pdot">ฝั่งสีชมพู</b>${inp('sp-p1','ผู้เล่นคนที่ 1')}<div id="sp-p2w">${inp('sp-p2','ผู้เล่นคนที่ 2')}</div></div>
+    <div style="display:grid;gap:8px;margin-bottom:10px"><b class="gdot">ฝั่งสีเขียว</b>${inp('sp-g1','ผู้เล่นคนที่ 1')}<div id="sp-g2w">${inp('sp-g2','ผู้เล่นคนที่ 2')}</div></div>
+    <label style="display:flex;gap:10px;align-items:center;margin-bottom:6px;min-height:44px"><input type="checkbox" id="sp-score" checked style="width:20px;height:20px">นับคะแนนสี</label>
+    <p class="hint" style="text-align:left;margin:0 0 12px">ระบบหาเวลาว่างถัดไปให้อัตโนมัติ ย้ายเวลาได้ภายหลังจากการ์ดแมตช์</p>
+    <div class="row"><button class="btn" id="sp-cancel">ยกเลิก</button><button class="btn pri" id="sp-ok">เพิ่มแมตช์</button></div></div></div>`;
+  const pairUI=()=>{ const pr=CATS[$('#sp-cat').value].pair; $('#sp-p2w').style.display=pr?'':'none'; $('#sp-g2w').style.display=pr?'':'none'; };
+  $('#sp-cat').onchange=pairUI; pairUI();
+  $('#sp-cancel').onclick=()=>{ r.innerHTML=''; };
+  $('#sp-ok').onclick=async()=>{
+    const cat=$('#sp-cat').value, pr=CATS[cat].pair, v=id=>($('#'+id).value||'').trim();
+    const P=pr?[v('sp-p1'),v('sp-p2')]:[v('sp-p1')], G=pr?[v('sp-g1'),v('sp-g2')]:[v('sp-g1')];
+    if(P.some(x=>!x)||G.some(x=>!x)){ toast('ใส่ชื่อผู้เล่นให้ครบ'); return; }
+    const all=[...P,...G].map(x=>x.toLowerCase()); if(new Set(all).size!==all.length){ toast('มีชื่อซ้ำกันในแมตช์เดียว'); return; }
+    const noScore=!$('#sp-score').checked; r.innerHTML='';
+    const key=Date.now().toString(36);
+    const known=n=>{ const e=Object.values(state.entries).find(e=>(e.names||[]).some(x=>x.toLowerCase()===n.toLowerCase())); if(!e) return false; const i=e.names.findIndex(x=>x.toLowerCase()===n.toLowerCase()); return !!(e.checked&&e.checked[i]); };
+    const ent=(c,list)=>({color:c,cat,rank:RESERVE,special:true,names:list,dept:'',checked:list.map(known)});
+    const pid=`P-${cat}-S${key}`, gid=`G-${cat}-S${key}`;
+    if(!(await batchWrite([['entries',pid,ent('P',P)],['entries',gid,ent('G',G)]]))) return;
+    const [x]=placeNew([{cat,round:1,special:true,noScore,p:pid,g:gid}]);
+    autoAssign([x],(()=>{ const b={}; Object.values(state.matches).forEach(m=>{ if(m.ump) b[m.ump]=(b[m.ump]||0)+1; }); return b; })());
+    if(await batchWrite([['matches','m'+String(x.no).padStart(2,'0'),x]])) toast('เพิ่มคู่พิเศษ #'+x.no+' เวลา '+x.time+' น. คอร์ต '+x.court);
+    renderAll();
+  };
 }
 function crossPlan(){
   const have=new Set(Object.values(state.matches).map(x=>x.p+'|'+x.g));
@@ -868,7 +1021,7 @@ function renderOverlay(){
   else if(st==='wait') banner=`<div class="hint">${checkedIn(m.p)&&checkedIn(m.g)?'นักกีฬาเช็คอินครบแล้ว':'นักกีฬายังเช็คอินไม่ครบ'} · แตะ +1 เพื่อเริ่มนับคะแนน</div>`;
   else if(!r.manual) banner=`<div class="hint">เกมที่ ${r.cur+1} · แรลลี่พอยต์ 21 แต้ม ต้องนำ 2 แต้ม ไม่เกิน 30${r.last?' · สี'+CLR[r.last]+'เสิร์ฟ':''}</div>`;
   root.innerHTML=`<div class="ov" role="dialog" aria-modal="true" aria-label="แมตช์ที่ ${m.no}">
-    <div class="ovh"><button class="x" id="cls" aria-label="ปิด">✕</button><div class="info"><b>แมตช์ #${m.no} · ${CATS[m.cat].label}${m.round===2?' · ไขว้':''}</b><span>คอร์ต ${m.court} · ${m.time} น. · กรรมการ ${esc(umpName(m.ump))} · <span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></span></div></div>
+    <div class="ovh"><button class="x" id="cls" aria-label="ปิด">✕</button><div class="info"><b>แมตช์ #${m.no} · ${esc(mLabel(m))}</b><span>คอร์ต ${m.court} · ${m.time} น. · กรรมการ ${esc(umpName(m.ump))} · <span class="st ${st}">${r.wo?'W.O.':ST_LABEL[st]}</span></span></div></div>
     <div class="ovb">
       <div class="court">${half('P',P)}${half('G',G)}</div>
       ${banner}
@@ -933,12 +1086,12 @@ function renderBoard(){
     if(!pick) return `<div class="card bc"><div class="hd"><span>คอร์ต ${c}</span><span>ว่าง</span></div><div class="empty" style="padding:16px">ยังไม่มีแมตช์กำลังแข่ง</div></div>`;
     const [id,x]=pick, r=compute(x), g=r.games[r.cur];
     const ln=(s,e)=>`<div class="ln"><span class="sw ${s.toLowerCase()}"></span><span class="nm">${esc(nm(e))}</span><span class="gs">${r.games.slice(0,r.cur).map(gg=>s==='P'?gg[0]:gg[1]).join(' ')}</span><span class="cur">${s==='P'?g[0]:g[1]}</span></div>`;
-    return `<button class="card bc" data-m="${id}" style="text-align:left;width:100%"><div class="hd"><span>คอร์ต ${c} · #${x.no} ${CATS[x.cat].label}</span><span class="st live">เกม ${r.cur+1}</span></div>${ln('P',state.entries[x.p])}${ln('G',state.entries[x.g])}<div class="ump">กรรมการ: <b>${esc(umpName(x.ump))}</b></div></button>`;
+    return `<button class="card bc" data-m="${id}" style="text-align:left;width:100%"><div class="hd"><span>คอร์ต ${c} · #${x.no} ${esc(mLabel(x))}</span><span class="st live">เกม ${r.cur+1}</span></div>${ln('P',state.entries[x.p])}${ln('G',state.entries[x.g])}<div class="ump">กรรมการ: <b>${esc(umpName(x.ump))}</b></div></button>`;
   };
   m.innerHTML=`<section class="card big"><div class="t pdot"><b>${t.P.w}</b><span>สีชมพู</span></div><div class="vs">ต่อ</div><div class="t gdot"><b>${t.G.w}</b><span>สีเขียว</span></div></section>
     <p class="lead" style="text-align:center;margin-top:8px">จบแล้ว ${t.done} จาก ${t.all} แมตช์</p>
     <div class="bcourts">${courtBox(1)}${courtBox(2)}</div>
-    ${next.length?`<section class="upnext card" style="padding:12px 16px"><h3 style="margin:0 0 6px">แมตช์ถัดไป</h3><ol style="margin:0;padding-left:20px">${next.map(([,x])=>`<li>${x.time} คอร์ต ${x.court} · ${CATS[x.cat].label} · <span class="pdot">${esc(nm(state.entries[x.p]))}</span> พบ <span class="gdot">${esc(nm(state.entries[x.g]))}</span></li>`).join('')}</ol></section>`:''}`;
+    ${next.length?`<section class="upnext card" style="padding:12px 16px"><h3 style="margin:0 0 6px">แมตช์ถัดไป</h3><ol style="margin:0;padding-left:20px">${next.map(([,x])=>`<li>${x.time} คอร์ต ${x.court} · ${esc(mLabel(x))} · <span class="pdot">${esc(nm(state.entries[x.p]))}</span> พบ <span class="gdot">${esc(nm(state.entries[x.g]))}</span></li>`).join('')}</ol></section>`:''}`;
   m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>openM(b.dataset.m));
 }
 
@@ -952,7 +1105,7 @@ function renderSummary(){
   const finished=t.done===t.all;
   if(who) lead=(finished?'สีชนะเลิศ: สี':'นำอยู่: สี')+CLR[who];
   const reason=t.P.w===t.G.w&&who?(t.P.gw!==t.G.gw?' (ตัดสินด้วยผลต่างเกม)':' (ตัดสินด้วยผลต่างแต้ม)'):'';
-  const byCat=Object.keys(CATS).map(cat=>{ const o={P:0,G:0}; ms.forEach(([,x])=>{ if(x.cat!==cat) return; const r=compute(x); if(r.done) o[r.winner]++; }); return [cat,o]; });
+  const byCat=Object.keys(CATS).map(cat=>{ const o={P:0,G:0}; ms.forEach(([,x])=>{ if(x.cat!==cat||x.noScore) return; const r=compute(x); if(r.done) o[r.winner]++; }); return [cat,o]; });
   const wo=ms.filter(([,x])=>x.wo).length;
   m.innerHTML=`<h2>สรุปผลการแข่งขัน</h2>
   <section class="card champ"><div class="disp ${who?who.toLowerCase()+'dot':''}">${lead}${reason}</div><div class="lead" style="margin:4px 0 0">${finished?'แข่งครบทุกแมตช์แล้ว':`จบแล้ว ${t.done} จาก ${t.all} แมตช์`}${wo?` · W.O. ${wo} แมตช์`:''}</div></section>
@@ -967,13 +1120,13 @@ function renderSummary(){
   <p class="lead" style="margin-top:8px">กรณีคะแนนสีเท่ากัน ตัดสินด้วยผลต่างเกม แล้วผลต่างแต้ม แมตช์ W.O. นับเป็น 2–0 เกม ไม่นับแต้ม</p>
   <h3>ผลรายแมตช์</h3>
   <div class="card tw"><table class="res"><thead><tr><th>#</th><th>ประเภท</th><th>สีชมพู</th><th>สีเขียว</th><th>ผล</th><th>ผู้ชนะ</th><th>กรรมการ</th></tr></thead><tbody>
-    ${ms.map(([,x])=>{ const r=compute(x); return `<tr><td class="n">${x.no}</td><td>${CATS[x.cat].label}</td><td>${esc(nm(state.entries[x.p]))}</td><td>${esc(nm(state.entries[x.g]))}</td><td class="n">${r.done||statusOf(x)==='live'?esc(scoreText(x)):'—'}</td><td>${r.done?`<b class="${r.winner.toLowerCase()}dot">${CLR[r.winner]}</b>`:`<span class="st ${statusOf(x)}">${ST_LABEL[statusOf(x)]}</span>`}</td><td>${esc(x.ump?umpName(x.ump):'—')}</td></tr>`; }).join('')}
+    ${ms.map(([,x])=>{ const r=compute(x); return `<tr><td class="n">${x.no}</td><td>${esc(mLabel(x))}</td><td>${esc(nm(state.entries[x.p]))}</td><td>${esc(nm(state.entries[x.g]))}</td><td class="n">${r.done||statusOf(x)==='live'?esc(scoreText(x)):'—'}</td><td>${r.done?`<b class="${r.winner.toLowerCase()}dot">${CLR[r.winner]}</b>`:`<span class="st ${statusOf(x)}">${ST_LABEL[statusOf(x)]}</span>`}</td><td>${esc(x.ump?umpName(x.ump):'—')}</td></tr>`; }).join('')}
   </tbody></table></div>
   <div class="row" style="margin-top:14px">${dl?'<button class="btn" id="csv">ดาวน์โหลดผล (CSV)</button>':''}</div>`;
   if($('#csv')) $('#csv').onclick=async()=>{
     const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
     const lines=[['แมตช์','ประเภท','รอบ','คอร์ต','เวลา','สีชมพู','สีเขียว','ผล','ผู้ชนะ','กรรมการ'].map(q).join(',')];
-    ms.forEach(([,x])=>{ const r=compute(x); lines.push([x.no,CATS[x.cat].label,x.round,x.court,x.time,nm(state.entries[x.p]),nm(state.entries[x.g]),r.done?scoreText(x):'',r.done?CLR[r.winner]:'',x.ump?umpName(x.ump):''].map(q).join(',')); });
+    ms.forEach(([,x])=>{ const r=compute(x); lines.push([x.no,mLabel(x),x.round,x.court,x.time,nm(state.entries[x.p]),nm(state.entries[x.g]),r.done?scoreText(x):'',r.done?CLR[r.winner]:'',x.ump?umpName(x.ump):''].map(q).join(',')); });
     lines.push(''); lines.push([q('รวม'),'','','','',q('ชมพู '+t.P.w),q('เขียว '+t.G.w),'',''].join(','));
     try{ const b=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='badminton-sportsday-results.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }catch(e){ toast('ดาวน์โหลดไม่สำเร็จ'); }
   };
