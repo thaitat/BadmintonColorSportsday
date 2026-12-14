@@ -789,22 +789,74 @@ async function programImage(){
   c.font=`600 26px ${TH}`; c.fillText('ดูคะแนนสด',W/2,H-FOOT+62); c.font=`500 22px ${TH}`; c.fillStyle='#C9CDD4'; c.fillText(fit(c,baseUrl()+'#live',W-80),W/2,H-FOOT+98);
   return await new Promise(res=>cv.toBlob(res,'image/png'));
 }
-async function shareImage(){
-  if(!Object.keys(state.matches).length){ toast('ยังไม่มีโปรแกรมการแข่งขัน'); return; }
-  toast('กำลังสร้างรูปโปรแกรม…');
-  const blob=await programImage(); if(!blob){ toast('สร้างรูปไม่สำเร็จ'); return; }
-  const url=URL.createObjectURL(blob), file=new File([blob],'โปรแกรมแบดกีฬาสี.png',{type:'image/png'});
+function umpGroups(){
+  const ms=act().sort((a,b)=>a.slot-b.slot||a.court-b.court);
+  const g=Object.entries(state.umpires).sort((a,b)=>a[1].name.localeCompare(b[1].name,'th')).map(([id,u])=>({id,u,list:ms.filter(x=>x.ump===id)})).filter(x=>x.list.length);
+  const none=ms.filter(x=>!x.ump||!state.umpires[x.ump]);
+  return {g,none};
+}
+function umpireText(onlyId){
+  const {g,none}=umpGroups(); const L=['🏸 ตารางกรรมการผู้ตัดสิน แบดมินตันกีฬาสี','📅 15 ธ.ค. 2569 · 📍 โรงยิมเขื่อนรัชชประภา','━━━━━━━━━━━━'];
+  const row=x=>{ const st=statusOf(x); return [`⏰ ${x.time} น. · คอร์ต ${x.court} · ${mLabel(x)} (#${x.no})${st==='done'?' ✅':st==='live'?' 🔴':''}`,`   🩷 ${nm(state.entries[x.p])}`,`   💚 ${nm(state.entries[x.g])}`]; };
+  g.filter(x=>!onlyId||x.id===onlyId).forEach(({u,list})=>{ L.push('',`👤 ${u.name} (${u.color==='N'?'กลาง':'สี'+CLR[u.color]}) · ${list.length} แมตช์`); list.forEach(x=>L.push(...row(x))); });
+  if(!onlyId&&none.length){ L.push('','⚠️ ยังไม่มีกรรมการ'); none.forEach(x=>L.push(...row(x))); }
+  L.push('','━━━━━━━━━━━━','📲 กดคะแนน (เลือกชื่อตัวเอง + PIN): '+baseUrl()+'#umpire');
+  return L.join('\n');
+}
+async function umpireImage(){
+  try{ await Promise.all(['700 44px "Chakra Petch"','600 30px Anuphan','500 24px Anuphan'].map(f=>document.fonts.load(f))); }catch(e){}
+  const {g,none}=umpGroups(); const groups=g.map(x=>({title:x.u.name,sub:(x.u.color==='N'?'กลาง':'สี'+CLR[x.u.color])+' · '+x.list.length+' แมตช์',col:x.u.color==='P'?'#C2185B':x.u.color==='G'?'#12876A':'#5B6478',list:x.list}));
+  if(none.length) groups.push({title:'ยังไม่มีกรรมการ',sub:none.length+' แมตช์',col:'#B42318',list:none});
+  const W=1080, HEAD=230, GH=86, RH=122, GG=28, FOOT=120, X=40, TH='Anuphan, "Noto Sans Thai", sans-serif', NUM='"Chakra Petch", Anuphan, sans-serif';
+  let H=HEAD+30+FOOT; groups.forEach(x=>{ H+=GH+x.list.length*RH+GG; });
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  c.fillStyle='#F2F3F6'; c.fillRect(0,0,W,H);
+  c.fillStyle='#C2185B'; c.fillRect(0,0,W/2,HEAD); c.fillStyle='#12876A'; c.fillRect(W/2,0,W/2,HEAD);
+  c.fillStyle='rgba(255,255,255,.10)'; for(let k=0;k<14;k++){ c.beginPath(); c.moveTo(W/2,HEAD+40); c.lineTo(k*90-40,-10); c.lineTo(k*90-10,-10); c.closePath(); c.fill(); }
+  c.textAlign='center'; c.fillStyle='#fff'; c.font=`700 54px ${TH}`; c.fillText('ตารางกรรมการผู้ตัดสิน',W/2,96);
+  c.font=`500 30px ${TH}`; c.fillText('แบดมินตันกีฬาสี ชมพู–เขียว',W/2,146);
+  c.font=`500 26px ${TH}`; c.fillStyle='rgba(255,255,255,.9)'; c.fillText('15 ธ.ค. 2569 · โรงยิมเขื่อนรัชชประภา',W/2,190);
+  let y=HEAD+30; const CW=W-X*2;
+  groups.forEach(gr=>{
+    const bh=GH+gr.list.length*RH; rr(c,X,y,CW,bh,22); c.fillStyle='#fff'; c.fill(); c.lineWidth=2; c.strokeStyle='#E2E5EA'; c.stroke();
+    c.save(); rr(c,X,y,CW,bh,22); c.clip(); c.fillStyle=gr.col; c.fillRect(X,y,CW,GH); c.restore();
+    c.fillStyle='#fff'; c.textAlign='left'; c.font=`700 36px ${TH}`; c.fillText(fit(c,gr.title,CW-300),X+26,y+56);
+    c.textAlign='right'; c.font=`500 24px ${TH}`; c.fillText(gr.sub,X+CW-26,y+54);
+    gr.list.forEach((x,i)=>{
+      const ry=y+GH+i*RH, st=statusOf(x);
+      if(i) { c.fillStyle='#EEF0F3'; c.fillRect(X+20,ry,CW-40,2); }
+      c.textAlign='left'; c.fillStyle='#15171C'; c.font=`700 38px ${NUM}`; c.fillText(x.time,X+26,ry+56);
+      c.font=`500 21px ${TH}`; c.fillStyle='#6B7280'; c.fillText('คอร์ต '+x.court,X+26,ry+90);
+      const tx=X+170, tw=CW-170-150;
+      c.font=`500 21px ${TH}`; c.fillStyle='#6B7280'; c.fillText(fit(c,mLabel(x)+' · #'+x.no,tw),tx,ry+34);
+      [['#C2185B',x.p,0],['#12876A',x.g,1]].forEach(([col,id,k])=>{ const yy=ry+50+k*36; c.fillStyle=col; rr(c,tx,yy,8,26,3); c.fill();
+        c.fillStyle='#15171C'; let fs=25; const t=nm(state.entries[id]); do{ c.font=`600 ${fs}px ${TH}`; if(c.measureText(t).width<=tw-20) break; fs--; }while(fs>19); c.fillText(fit(c,t,tw-20),tx+18,yy+22); });
+      const lab={wait:['รอแข่ง','#6B7280'],live:['กำลังแข่ง','#D92D20'],done:['จบแล้ว','#12876A']}[st]||['',''];
+      c.textAlign='right'; c.font=`600 22px ${TH}`; c.fillStyle=lab[1]; c.fillText(lab[0],X+CW-26,ry+64);
+    });
+    y+=bh+GG;
+  });
+  c.fillStyle='#15171C'; c.fillRect(0,H-FOOT+20,W,FOOT); c.fillStyle='#fff'; c.textAlign='center';
+  c.font=`600 26px ${TH}`; c.fillText('ลิงก์กดคะแนนสำหรับกรรมการ',W/2,H-FOOT+62); c.font=`500 22px ${TH}`; c.fillStyle='#C9CDD4'; c.fillText(fit(c,baseUrl()+'#umpire',W-80),W/2,H-FOOT+98);
+  return await new Promise(res=>cv.toBlob(res,'image/png'));
+}
+async function shareImage(gen,fname,title){
+  gen=gen||programImage; fname=fname||'โปรแกรมแบดกีฬาสี.png'; title=title||'รูปโปรแกรมการแข่งขัน';
+  if(!act().length){ toast('ยังไม่มีโปรแกรมการแข่งขัน'); return; }
+  toast('กำลังสร้างรูป…');
+  const blob=await gen(); if(!blob){ toast('สร้างรูปไม่สำเร็จ'); return; }
+  const url=URL.createObjectURL(blob), file=new File([blob],fname,{type:'image/png'});
   const canFile=!!(navigator.canShare&&navigator.canShare({files:[file]}));
   const r=$('#modalroot');
-  r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="รูปโปรแกรม" style="max-height:92vh;display:flex;flex-direction:column;gap:12px">
-    <p style="margin:0"><b>รูปโปรแกรมการแข่งขัน</b></p>
-    <div style="overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;flex:1"><img src="${url}" alt="รูปโปรแกรมการแข่งขัน" style="width:100%;display:block"></div>
+  r.innerHTML=`<div class="mask"><div class="modal" role="dialog" aria-modal="true" aria-label="${title}" style="max-height:92vh;display:flex;flex-direction:column;gap:12px">
+    <p style="margin:0"><b>${title}</b></p>
+    <div style="overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;flex:1"><img src="${url}" alt="${title}" style="width:100%;display:block"></div>
     <div class="shlist">${canFile?'<button class="btn line" id="im-share">แชร์รูป (เลือก LINE)<small>เลือกแอป LINE แล้วเลือกแชทหรือกลุ่ม</small></button>':''}
-    <a class="btn" id="im-save" href="${url}" download="โปรแกรมแบดกีฬาสี.png" style="text-decoration:none;color:inherit;display:flex;align-items:center">บันทึกรูปลงเครื่อง</a>
+    <a class="btn" id="im-save" href="${url}" download="${fname}" style="text-decoration:none;color:inherit;display:flex;align-items:center">บันทึกรูปลงเครื่อง</a>
     <button class="btn" id="im-close">ปิด</button></div></div></div>`;
   const close=()=>{ r.innerHTML=''; setTimeout(()=>URL.revokeObjectURL(url),60000); };
   $('#im-close').onclick=close;
-  if($('#im-share')) $('#im-share').onclick=async()=>{ try{ await navigator.share({files:[file],title:'โปรแกรมแบดมินตันกีฬาสี',text:'ดูคะแนนสด: '+baseUrl()+'#live'}); }catch(e){} };
+  if($('#im-share')) $('#im-share').onclick=async()=>{ try{ await navigator.share({files:[file],title,text:'ดูคะแนนสด: '+baseUrl()+'#live'}); }catch(e){} };
 }
 const lineShare=text=>window.open('https://line.me/R/share?text='+encodeURIComponent(text),'_blank','noopener');
 async function copyText(text,msg){
@@ -818,6 +870,8 @@ function openShare(){
     <button class="btn line" data-s="img">ส่งเป็นรูปภาพ (แบบในแอป)<small>รูปตารางสีชมพู–เขียว พร้อมผลล่าสุด ส่งเข้า LINE ได้</small></button>
     <button class="btn line" data-s="line-prog">ส่งโปรแกรมเป็นข้อความทาง LINE<small>ตารางทุกแมตช์ พร้อมผลล่าสุดและลิงก์คะแนนสด</small></button>
     <button class="btn line" data-s="line-live">ส่งลิงก์คะแนนสดทาง LINE<small>สำหรับผู้ชมและนักกีฬา ดูได้อย่างเดียว</small></button>
+    <button class="btn line" data-s="ump-img">ส่งตารางกรรมการเป็นรูปภาพ<small>กรรมการแต่ละคนกับแมตช์ที่ต้องตัดสิน เวลา และคอร์ต</small></button>
+    <button class="btn line" data-s="ump-text">ส่งตารางกรรมการเป็นข้อความทาง LINE<small>รายชื่อกรรมการ แมตช์ที่ต้องตัดสิน พร้อมลิงก์กดคะแนน</small></button>
     <button class="btn line" data-s="line-ump">ส่งลิงก์กรรมการทาง LINE<small>กรรมการเลือกชื่อ ใส่ PIN แล้วกดคะแนนได้</small></button>
     ${navigator.share?'<button class="btn" data-s="native">แชร์ผ่านแอปอื่น</button>':''}
     <button class="btn" data-s="copy-prog">คัดลอกโปรแกรม</button>
@@ -829,6 +883,8 @@ function openShare(){
     if(k==='img') shareImage();
     else if(k==='line-prog') lineShare(programText());
     else if(k==='line-live') lineShare('🏸 ดูคะแนนสดแบดมินตันกีฬาสี ชมพู–เขียว\n'+live);
+    else if(k==='ump-img') shareImage(umpireImage,'ตารางกรรมการแบดกีฬาสี.png','ตารางกรรมการผู้ตัดสิน');
+    else if(k==='ump-text') lineShare(umpireText());
     else if(k==='line-ump') lineShare('🏸 ลิงก์สำหรับกรรมการ เปิดแล้วเลือกชื่อและใส่ PIN ของตัวเอง\n'+ump);
     else if(k==='native'){ try{ await navigator.share({title:'โปรแกรมแบดมินตันกีฬาสี',text:programText()}); }catch(e){} }
     else if(k==='copy-prog') copyText(programText(),'คัดลอกโปรแกรมแล้ว');
@@ -1215,7 +1271,7 @@ function renderUmpires(){
     <div class="row"><button class="btn pri" id="usave" ${state.canWrite?'':'disabled'}>${uEdit?'บันทึกการแก้ไข':'เพิ่มกรรมการ'}</button>${uEdit?'<button class="btn" id="ucancel">ยกเลิก</button>':''}</div>
   </section>
   ${ups.length?`<section class="card ulist" style="margin-top:12px">${ups.map(([id,u])=>{ const mine=ms.filter(([,x])=>x.ump===id); return `<div class="it"><div><div><span class="cbadge ${u.color}"></span><b>${esc(u.name)}</b> <span class="meta">${u.color==='N'?'กลาง':'สี'+CLR[u.color]}${u.pin?' · มี PIN':''} · ${mine.length} แมตช์</span></div>${mine.length?`<div class="mlist">${mine.map(([,x])=>`#${x.no} ${x.time} ค.${x.court}`).join(' · ')}</div>`:''}</div>
-    <div class="row" style="flex-wrap:nowrap"><button class="btn" data-ue="${id}">แก้ไข</button><button class="btn warn" data-ud="${id}" aria-label="ลบ ${esc(u.name)}">ลบ</button></div></div>`; }).join('')}</section>`:'<div class="empty card" style="margin-top:12px"><p>ยังไม่มีรายชื่อกรรมการ</p></div>'}
+    <div class="row" style="flex-wrap:nowrap">${mine.length?`<button class="btn" data-ush="${id}" aria-label="แชร์ตารางของ ${esc(u.name)} ทาง LINE">แชร์</button>`:''}<button class="btn" data-ue="${id}">แก้ไข</button><button class="btn warn" data-ud="${id}" aria-label="ลบ ${esc(u.name)}">ลบ</button></div></div>`; }).join('')}</section>`:'<div class="empty card" style="margin-top:12px"><p>ยังไม่มีรายชื่อกรรมการ</p></div>'}
   ${ms.length?`<div class="row" style="margin-top:14px"><button class="btn ${noUmp?'pri':''}" id="uauto" ${state.canWrite&&ups.length?'':'disabled'}>จัดกรรมการอัตโนมัติ (แมตช์ที่ยังไม่แข่ง)</button></div>${noUmp?`<p class="lead" style="margin-top:6px">มี ${noUmp} แมตช์ที่ยังไม่มีกรรมการ</p>`:''}`:'<p class="lead" style="margin-top:12px">สร้างโปรแกรมการแข่งขันแล้วระบบจะจัดกรรมการให้อัตโนมัติ</p>'}
   <h3>ให้กรรมการกดคะแนนจากมือถือ</h3>
   <p class="lead" style="margin:0 0 10px">ส่งลิงก์แอปนี้ที่ต่อท้ายด้วย #umpire ให้กรรมการ และลิงก์ที่ต่อท้ายด้วย #live ให้ผู้ชม เปิดแล้วเลือกชื่อตัวเองและใส่ PIN จะเห็นเฉพาะแมตช์ที่ตัวเองรับผิดชอบ</p>
@@ -1228,6 +1284,7 @@ function renderUmpires(){
     write('umpires',id,{name,color,pin}); toast(uEdit?'บันทึกแล้ว':'เพิ่ม '+name+' แล้ว'); uEdit=null; renderUmpires();
   };
   if($('#ucancel')) $('#ucancel').onclick=()=>{ uEdit=null; renderUmpires(); };
+  m.querySelectorAll('[data-ush]').forEach(b=>b.onclick=()=>lineShare(umpireText(b.dataset.ush)));
   m.querySelectorAll('[data-ue]').forEach(b=>b.onclick=()=>{ uEdit=b.dataset.ue; renderUmpires(); window.scrollTo(0,0); });
   m.querySelectorAll('[data-ud]').forEach(b=>b.onclick=async()=>{
     const id=b.dataset.ud, u=state.umpires[id]; const n=ms.filter(([,x])=>x.ump===id&&statusOf(x)==='wait').length;
